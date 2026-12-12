@@ -629,7 +629,7 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 /* =========================================================
    YKS ARENA — çekirdek: sabitler, veri katmanı, oyun kuralları
    ========================================================= */
-const VER = '3.2.0';
+const VER = '3.2.1';
 const MIN = 60000, DAY = 86400000, WEEK = 7 * DAY;
 
 const EXAMS = {
@@ -653,7 +653,6 @@ EXAMS.LGS = [
 const TRACKS = {
   yks:{n:'YKS', d:'TYT ve AYT', exams:['TYT', 'AYT'], cd:'YKS\'ye'},
   lgs:{n:'LGS', d:'8. sınıf', exams:['LGS'], cd:'LGS\'ye'},
-  uni:{n:'Üniversite', d:'vize, final, kendi derslerin', exams:['DERS'], cd:'Sınava'},
   genel:{n:'Genel çalışma', d:'okul, dil, kendi hedeflerin', exams:['GENEL'], cd:'Hedefe'}
 };
 const DEF_MY = {DERS:[], GENEL:['Okul dersleri', 'Kitap okuma', 'Yabancı dil', 'Ödev ve proje']};
@@ -662,7 +661,8 @@ function myLessonNames(ex){ const L = (S.myLessons || {})[ex]; return Array.isAr
 function myLessons(ex){ return myLessonNames(ex).map(n => ({id:'c' + hashStr(n).toString(36), name:n, max:0, custom:true})); }
 Object.defineProperty(EXAMS, 'DERS', {get:() => myLessons('DERS'), enumerable:false});
 Object.defineProperty(EXAMS, 'GENEL', {get:() => myLessons('GENEL'), enumerable:false});
-const track = () => TRACKS[S.track] ? S.track : 'yks';
+function migrateUni(){ const m = Object.assign({}, S.myLessons), d = Array.isArray(m.DERS) ? m.DERS : []; if (d.length){ const g = Array.isArray(m.GENEL) ? m.GENEL.slice() : DEF_MY.GENEL.slice(); d.forEach(n => { if (!g.includes(n)) g.push(n); }); m.GENEL = g; } S.myLessons = m; S.track = 'genel'; if (S.examDate === DEF_SETTINGS.examDate) S.examDate = ''; try { saveS(); } catch (e) {} }
+const track = () => { if (S.track === 'uni') migrateUni(); return TRACKS[S.track] ? S.track : 'yks'; };
 const trackExams = () => TRACKS[track()].exams;
 const hasNets = () => track() === 'yks' || track() === 'lgs';
 const wrongDiv = e => e === 'LGS' ? 3 : (e === 'TYT' || e === 'AYT') ? 4 : 0;
@@ -1811,9 +1811,9 @@ function trackSettings(){
     '<section class="card"><h3>Alan</h3><div class="mu sm" style="margin-bottom:8px">Alanına ait olmayan AYT dersleri gizlenir.</div>' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (S.field === k ? 'on' : '') + '" style="margin:0 6px 6px 0" data-act="setS" data-k="field" data-v="' + k + '">' + f.n + '</button>').join('') + '</section>';
   else if (t === 'lgs') h += '<section class="card"><h3>Hedef ve sınav</h3>' + date('SINAV TARİHİ', 'Kesin tarihi MEB açıklar, açıklanınca buraya gir.') + '<div class="g2">' + goal('LGS', 90, 75) + '<div></div></div></section>';
   else { const ex = trackExams()[0], ns = myLessonNames(ex);
-    h += '<section class="card"><h3>Derslerim</h3><div class="mu sm" style="margin-bottom:8px">' + (t === 'uni' ? 'Bu dönem aldığın dersleri ekle.' : 'Neye çalışıyorsan ekle: okul dersleri, dil, kitap, sertifika…') + '</div>' +
+    h += '<section class="card"><h3>Derslerim</h3><div class="mu sm" style="margin-bottom:8px">' + 'Neye çalışıyorsan ekle: okul dersleri, dil, kitap, sertifika…' + '</div>' +
       (ns.length ? '<div class="list">' + ns.map((n, i) => '<div class="li"><div class="t"><b style="font-size:14px">' + esc(n) + '</b></div><button class="btn s gh" data-act="delLesson" data-v="' + i + '" aria-label="' + esc(n) + ' dersini sil">Sil</button></div>').join('') + '</div>' : '<div class="mu sm">Henüz ders yok.</div>') +
-      '<button class="btn s pr w" style="margin-top:10px" data-act="addLesson">Ders ekle</button>' + date(t === 'uni' ? 'YAKLAŞAN SINAV (vize ya da final, isteğe bağlı)' : 'HEDEF TARİHİ (isteğe bağlı)', '') + '</section>'; }
+      '<button class="btn s pr w" style="margin-top:10px" data-act="addLesson">Ders ekle</button>' + date('HEDEF TARİHİ (isteğe bağlı)', '') + '</section>'; }
   return h;
 }
 
@@ -2419,7 +2419,7 @@ const A = {
   onbTrack:el => { document.querySelectorAll('[data-act="onbTrack"]').forEach(b => b.classList.toggle('on', b === el)); window._onbTrack = el.dataset.v; const fb = $('#onbFieldBox'); if (fb) fb.hidden = el.dataset.v !== 'yks'; },
   setTrack:el => { const t = el.dataset.v; if (t === track()) return; applyTrack(t); saveS(); toast(TRACKS[t].n + ' moduna geçtin. Eski kayıtların duruyor.', 'ok'); render(); },
   addLesson:() => { const ex = trackExams().find(isCustomExam); if (!ex) return;
-    openModal({title:'Ders ekle', body:'<input class="inp" id="newLesson" maxlength="40" placeholder="' + (ex === 'DERS' ? 'örn. Lineer Cebir' : 'örn. İngilizce') + '">', buttons:[{l:'Ekle', c:'pr', f:() => { const n = ($('#newLesson').value || '').trim().replace(/\s+/g, ' '); if (!n){ toast('Bir ders adı yaz', 'bad'); return false; }
+    openModal({title:'Ders ekle', body:'<input class="inp" id="newLesson" maxlength="40" placeholder="' + 'örn. İngilizce' + '">', buttons:[{l:'Ekle', c:'pr', f:() => { const n = ($('#newLesson').value || '').trim().replace(/\s+/g, ' '); if (!n){ toast('Bir ders adı yaz', 'bad'); return false; }
       const L = myLessonNames(ex); if (L.some(x => norm(x) === norm(n))){ toast('Bu ders zaten var', 'bad'); return false; } if (L.length >= 30){ toast('En fazla 30 ders ekleyebilirsin', 'bad'); return false; }
       S.myLessons = Object.assign({}, S.myLessons, {[ex]:[...L, n]}); saveS(); ['f', 'm', 'map', 'fl', 'w'].forEach(p => { if (ui[p + 'Exam'] === ex || !ui[p + 'Lesson']) ui[p + 'Lesson'] = n; }); toast(n + ' eklendi', 'ok'); render(); }}, {l:'Vazgeç', c:'gh'}]});
     setTimeout(() => { const i = $('#newLesson'); if (i) i.focus(); }, 80); },
