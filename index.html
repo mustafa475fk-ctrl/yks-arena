@@ -617,6 +617,9 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 .duelcd .vs{font-size:44px;margin:10px 0}.duelcd .vs span{font-size:20px;color:#ffd83a;margin:0 8px}
 .duelcd .n{font-size:110px;font-weight:800;color:#ffd83a;line-height:1}
 .ubars{display:flex;align-items:flex-end;gap:4px;height:56px}.ubars i{flex:1;background:var(--ac,#3a6);border-radius:4px 4px 1px 1px;opacity:.85;min-height:4px}
+.ambvol{display:flex;align-items:center;gap:10px;padding:2px 4px}.ambvol input{flex:1;accent-color:var(--ac)}
+.trk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.trk button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--ln);background:var(--sf);color:var(--tx);font:inherit;cursor:pointer}.trk button b{font-size:15px}.trk button.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--sf))}
+.cp.add{border-style:dashed;background:transparent}
 </style>
 
 <script src="cloud-config.js"></script>
@@ -626,7 +629,7 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 /* =========================================================
    YKS ARENA — çekirdek: sabitler, veri katmanı, oyun kuralları
    ========================================================= */
-const VER = '3.1.1';
+const VER = '3.2.0';
 const MIN = 60000, DAY = 86400000, WEEK = 7 * DAY;
 
 const EXAMS = {
@@ -642,6 +645,28 @@ const EXAMS = {
     {id:'cog2',name:'Coğrafya-2',max:11},{id:'felg',name:'Felsefe Grubu',max:12}
   ]
 };
+EXAMS.LGS = [
+  {id:'tur',name:'Türkçe',max:20},{id:'mat',name:'Matematik',max:20},{id:'fen',name:'Fen Bilimleri',max:20},
+  {id:'ink',name:'T.C. İnkılap Tarihi',max:10},{id:'din',name:'Din Kültürü',max:10},{id:'ing',name:'İngilizce',max:10}
+];
+/* Ne için çalışıyor: YKS, LGS, üniversite dersleri ya da genel çalışma */
+const TRACKS = {
+  yks:{n:'YKS', d:'TYT ve AYT', exams:['TYT', 'AYT'], cd:'YKS\'ye'},
+  lgs:{n:'LGS', d:'8. sınıf', exams:['LGS'], cd:'LGS\'ye'},
+  uni:{n:'Üniversite', d:'vize, final, kendi derslerin', exams:['DERS'], cd:'Sınava'},
+  genel:{n:'Genel çalışma', d:'okul, dil, kendi hedeflerin', exams:['GENEL'], cd:'Hedefe'}
+};
+const DEF_MY = {DERS:[], GENEL:['Okul dersleri', 'Kitap okuma', 'Yabancı dil', 'Ödev ve proje']};
+const isCustomExam = e => e === 'DERS' || e === 'GENEL';
+function myLessonNames(ex){ const L = (S.myLessons || {})[ex]; return Array.isArray(L) ? L : DEF_MY[ex].slice(); }
+function myLessons(ex){ return myLessonNames(ex).map(n => ({id:'c' + hashStr(n).toString(36), name:n, max:0, custom:true})); }
+Object.defineProperty(EXAMS, 'DERS', {get:() => myLessons('DERS'), enumerable:false});
+Object.defineProperty(EXAMS, 'GENEL', {get:() => myLessons('GENEL'), enumerable:false});
+const track = () => TRACKS[S.track] ? S.track : 'yks';
+const trackExams = () => TRACKS[track()].exams;
+const hasNets = () => track() === 'yks' || track() === 'lgs';
+const wrongDiv = e => e === 'LGS' ? 3 : (e === 'TYT' || e === 'AYT') ? 4 : 0;
+const netOf = (e, d, y) => r2(d - (wrongDiv(e) ? y / wrongDiv(e) : 0));
 const FIELDS = {
   SAY:{n:'Sayısal',ayt:['mat','geo','fiz','kim','bio']},
   EA:{n:'Eşit Ağırlık',ayt:['mat','geo','edb','tar1','cog1']},
@@ -682,7 +707,7 @@ const Store = {
   remove(k){ try { localStorage.removeItem(this.P + k); } catch (e) {} },
   keys(){ const o = []; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k.startsWith(this.P)) o.push(k.slice(this.P.length)); } } catch (e) {} return o; }
 };
-const DEF_SETTINGS = {field:'SAY',ratio:20,sound:true,vibrate:true,matchQ:15,matchMin:20,breakMin:5,pomoWork:25,pomoShort:5,pomoLong:15,pomoRounds:4,tone:'sert',difficulty:'normal',notify:false,examDate:'2027-06-19',goalTYT:'',goalAYT:'',dailyGoal:90,themeMode:'auto'};
+const DEF_SETTINGS = {field:'SAY',ratio:20,sound:true,vibrate:true,matchQ:15,matchMin:20,breakMin:5,pomoWork:25,pomoShort:5,pomoLong:15,pomoRounds:4,tone:'sert',difficulty:'normal',notify:false,examDate:'2027-06-19',goalTYT:'',goalAYT:'',goalLGS:'',track:'yks',myLessons:{},dailyGoal:90,themeMode:'auto'};
 const DEF_PROFILE = {name:'',avatar:'🦊',createdAt:0};
 const DEF_META = {xp:0,ach:{},quests:null,combo:{count:0,lastEnd:0},bests:{},bank:{grants:[]},
   cnt:{questsDone:0,records:0,comboMax:1,played:0,expired:0,bossWins:0,pledgesKept:0,reviewsDone:0,techs:{},buys:0,spins:0,flash:0,partner:0,seasons:0},
@@ -731,9 +756,10 @@ const saveM = () => Data.saveMeta(M);
 const saveS = () => Data.saveSettings(S);
 
 /* ---------- dersler ---------- */
-function lessonsFor(exam){ if (exam === 'TYT') return EXAMS.TYT; const a = FIELDS[S.field].ayt; return EXAMS.AYT.filter(l => a.includes(l.id)); }
-function allLessons(){ return [...EXAMS.TYT.map(l => ({exam:'TYT', ...l})), ...lessonsFor('AYT').map(l => ({exam:'AYT', ...l}))]; }
-const lname = (exam, name) => exam + ' ' + name;
+function lessonsFor(exam){ if (exam === 'AYT'){ const a = (FIELDS[S.field] || FIELDS.SAY).ayt; return EXAMS.AYT.filter(l => a.includes(l.id)); } return EXAMS[exam] || []; }
+function allLessons(){ return trackExams().flatMap(e => lessonsFor(e).map(l => ({exam:e, ...l}))); }
+const lname = (exam, name) => isCustomExam(exam) ? name : exam + ' ' + name;
+const recName = r => lname(r.sinav, r.ders);
 
 /* ---------- seviye ---------- */
 const needFor = n => Math.round(100 * Math.pow(1.18, n - 1) / 10) * 10;
@@ -804,16 +830,18 @@ const isGolden = ts => new Date(ts).getHours() === goldenHour(dk(ts));
 
 /* ---------- günlük görevler ---------- */
 function genQuests(day){
-  const rnd = rngFrom(hashStr(day + S.field)); const ls = allLessons();
+  const rnd = rngFrom(hashStr(day + S.field + track())); const ls = allLessons(), netLs = ls.filter(x => x.max >= 10);
   const makers = [
     () => { const l = pickR(rnd, ls); const n = pickR(rnd, [1, 2, 2]); return {type:'matchLesson', exam:l.exam, lesson:l.name, n, xp:30 + 20 * n, text:n + ' ' + lname(l.exam, l.name) + ' maçı yap'}; },
     () => { const n = pickR(rnd, [30, 45, 60]); return {type:'focusMin', n, xp:n + 20, text:n + ' dk odak ya da pomodoro yap'}; },
-    () => { const l = pickR(rnd, ls.filter(x => x.max >= 10)); const n = l.max >= 24 ? 15 : l.max >= 12 ? 8 : 5; return {type:'netLesson', exam:l.exam, lesson:l.name, n, xp:60, text:lname(l.exam, l.name) + ' dersinde toplam ' + n + ' net yap'}; },
+    () => { const l = pickR(rnd, netLs); const n = l.max >= 24 ? 15 : l.max >= 12 ? 8 : 5; return {type:'netLesson', exam:l.exam, lesson:l.name, n, xp:60, text:lname(l.exam, l.name) + ' dersinde toplam ' + n + ' net yap'}; },
     () => { const n = pickR(rnd, [40, 60, 80]); return {type:'questions', n, xp:Math.round(n * .8), text:n + ' soru çöz'}; },
     () => { const n = pickR(rnd, [2, 3]); return {type:'matches', n, xp:25 * n, text:n + ' soru maçı yap'}; },
     () => ({type:'pomos', n:pickR(rnd, [2, 3, 4]), xp:0, text:''}),
     () => ({type:'longFocus', n:1, xp:60, text:'Kesintisiz 25+ dk odak turu yap'})
   ];
+  if (!netLs.length) makers.splice(2, 1);
+  if (!ls.length) makers.splice(0, 1);
   const idx = makers.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   return idx.slice(0, 3).map((i, k) => { const q = makers[i](); if (q.type === 'pomos'){ q.xp = 20 * q.n; q.text = q.n + ' pomodoro 🍅 tamamla'; } return {...q, id:day + '-' + k, done:false}; });
 }
@@ -1030,7 +1058,7 @@ const TECHS = [
   {id:'vocab',f:['DIL'],e:'🗂️',n:'Kelime Kartları',s:'Kelimeyi aralıklı tekrarla ve cümle içinde öğren.',why:'Kelime bilgisi YDT\'de her soruyu etkiler; cümle içinde öğrenmek kalıcılığı artırır.',steps:['Günde 20 yeni kelime seç.','Her biri için kendi cümleni kur.','Ertesi gün, 3 gün ve 7 gün sonra tekrar et.'],try:{mode:'focus',min:15,review:true}},
   {id:'speedread',f:['DIL'],e:'📰',n:'Hızlı Okuma Seti',s:'Süreli okuma ve soru çözme.',why:'Uzun İngilizce paragraflarda tempo kazandırır.',steps:['Bir okuma parçası seç, süre tut.','İlk okumada ana fikri yakala.','Soruları çöz, bilmediğin kelimeleri karta yaz.'],try:{mode:'match',q:10,min:15}}
 ];
-const fieldTechs = () => TECHS.filter(t => t.f.includes('all') || t.f.includes(S.field));
+const fieldTechs = () => track() === 'yks' ? TECHS.filter(t => t.f.includes('all') || t.f.includes(S.field)) : TECHS.filter(t => t.id !== 'paragraph');
 
 /* ---------- tekrar planı ---------- */
 const REV_STEPS = [1, 3, 7, 14];
@@ -1040,7 +1068,7 @@ function dueReviews(){ const t = todayKey(); return M.reviews.filter(r => !r.don
 /* ---------- puanlama: kombo, rekor, altın saat ---------- */
 function comboState(){ const c = M.combo, now = Date.now(); const active = c.lastEnd && dk(c.lastEnd) === dk(now) && now - c.lastEnd <= 30 * MIN; return {active, next:Math.min(1.5, r1(1 + .1 * (c.count + 1))), left:active ? Math.ceil((c.lastEnd + 30 * MIN - now) / MIN) : 0}; }
 function calcMatch(s, d, y){
-  const q = s.q, b = Math.max(0, q - d - y), net = r2(d - y / 4);
+  const q = s.q, b = Math.max(0, q - d - y), net = netOf(s.exam, d, y);
   const end = s.endTs || Date.now(); const el = Math.min(s.durMs, end - s.startTs);
   const ans = d + y, secPer = ans ? el / 1000 / ans : Infinity;
   const sus = ans > 0 && secPer < 10;
@@ -1122,7 +1150,15 @@ const TOPICS = {
     felg:'Felsefe|Mantığa Giriş|Klasik Mantık|Sembolik Mantık|Psikolojiye Giriş|Öğrenme-Bellek-Düşünme|Sosyolojiye Giriş|Toplumsal Yapı ve Kurumlar'
   }
 };
-function topicsOf(exam, lessonName){ const l = EXAMS[exam].find(x => x.name === lessonName); if (!l) return []; const base = (TOPICS[exam][l.id] || '').split('|').filter(Boolean); const custom = (M.customTopics[exam + '|' + lessonName] || []); return [...base, ...custom.filter(c => !base.includes(c))]; }
+TOPICS.LGS = {
+  tur:'Sözcükte Anlam|Cümlede Anlam|Paragrafta Anlam|Söz Sanatları|Fiilimsiler|Cümlenin Ögeleri|Fiilde Çatı|Cümle Türleri|Yazım Kuralları|Noktalama İşaretleri|Metin Türleri|Anlatım Bozuklukları|Sözel Mantık ve Görsel Okuma',
+  mat:'Çarpanlar ve Katlar|Üslü İfadeler|Kareköklü İfadeler|Veri Analizi|Basit Olayların Olma Olasılığı|Cebirsel İfadeler ve Özdeşlikler|Doğrusal Denklemler|Eşitsizlikler|Üçgenler|Eşlik ve Benzerlik|Dönüşüm Geometrisi|Geometrik Cisimler',
+  fen:'Mevsimler ve İklim|DNA ve Genetik Kod|Basınç|Madde ve Endüstri|Basit Makineler|Enerji Dönüşümleri ve Çevre Bilimi|Elektrik Yükleri ve Elektrik Enerjisi',
+  ink:'Bir Kahraman Doğuyor|Milli Uyanış: Bağımsızlık Yolunda Atılan Adımlar|Milli Bir Destan: Ya İstiklal Ya Ölüm|Atatürkçülük ve Çağdaşlaşan Türkiye|Demokratikleşme Çabaları|Atatürk Dönemi Türk Dış Politikası|Atatürk\'ün Ölümü ve Sonrası',
+  din:'Kader İnancı|Zekât ve Sadaka|Din ve Hayat|Hz. Muhammed\'in Örnekliği|Kur\'an-ı Kerim ve Özellikleri',
+  ing:'Friendship|Teen Life|In the Kitchen|On the Phone|The Internet|Adventures|Tourism|Chores|Science|Natural Forces'
+};
+function topicsOf(exam, lessonName){ const l = (EXAMS[exam] || []).find(x => x.name === lessonName); if (!l) return []; const base = ((TOPICS[exam] || {})[l.id] || '').split('|').filter(Boolean); const custom = (M.customTopics[exam + '|' + lessonName] || []); return [...base, ...custom.filter(c => !base.includes(c))]; }
 const tkey = (exam, lesson, topic) => exam + '|' + lesson + '|' + topic;
 const norm = s => String(s || '').trim().toLocaleLowerCase('tr');
 function topicStats(exam, lesson, topic){ const t = norm(topic); let min = 0, q = 0, n = 0; for (const r of studyRecs()){ if (r.sinav === exam && r.ders === lesson && norm(r.konu) === t){ min += r.sureDk || 0; q += solved(r); n++; } } return {min, q, n}; }
@@ -1235,7 +1271,7 @@ function weekStats(ws){
   const best = Object.entries(days).sort((a, b) => b[1] - a[1])[0];
   const ms = rs.filter(r => r.mod === 'mac'); const qrs = rs.filter(r => r.mod === 'mac' || r.mod === 'deneme');
   const tq = qrs.reduce((a, r) => a + r.soru, 0), tn = qrs.reduce((a, r) => a + r.net, 0);
-  const lessons = {}; for (const r of rs){ const k = r.sinav + ' ' + r.ders; lessons[k] = (lessons[k] || 0) + r.sureDk; }
+  const lessons = {}; for (const r of rs){ const k = recName(r); lessons[k] = (lessons[k] || 0) + r.sureDk; }
   const top = Object.entries(lessons).sort((a, b) => b[1] - a[1])[0];
   return {min:rs.reduce((a, r) => a + r.sureDk, 0), solved:qrs.reduce((a, r) => a + solved(r), 0), matches:ms.length, pct:tq ? Math.round(tn / tq * 100) : null,
     pomos:rs.filter(r => r.mod === 'pomodoro' && r.tam).length, denemes:rs.filter(r => r.mod === 'deneme').length, xp:rs.reduce((a, r) => a + r.xp, 0), records:rs.filter(r => r.rekor).length,
@@ -1274,8 +1310,9 @@ function streakRisk(){
   const left = Math.max(1, Math.ceil((sod(Date.now()) + DAY - Date.now()) / 3600000));
   return {count:M.streak.count, left};
 }
-const LESSON_STYLE = {tur:['📖','#f26b3a'], mat:['➗','#4c8df6'], geo:['📐','#8b6cf0'], fiz:['⚛️','#21a8a0'], kim:['🧪','#2bb67d'], bio:['🧬','#e0567a'], tar:['🏛️','#c98a2e'], cog:['🌍','#3d9ad1'], fel:['💭','#9a6fd0'], din:['🕊️','#7a8f5a'], edb:['✒️','#d4663a'], tar1:['🏛️','#c98a2e'], cog1:['🌍','#3d9ad1'], tar2:['📜','#b07a35'], cog2:['🗺️','#2f8bbd'], felg:['💭','#9a6fd0']};
-const lessonStyle = id => LESSON_STYLE[id] || ['📚', '#8c7f74'];
+const LESSON_STYLE = {fen:['🔬','#21a8a0'], ink:['🏛️','#c98a2e'], ing:['💬','#3d9ad1'], tur:['📖','#f26b3a'], mat:['➗','#4c8df6'], geo:['📐','#8b6cf0'], fiz:['⚛️','#21a8a0'], kim:['🧪','#2bb67d'], bio:['🧬','#e0567a'], tar:['🏛️','#c98a2e'], cog:['🌍','#3d9ad1'], fel:['💭','#9a6fd0'], din:['🕊️','#7a8f5a'], edb:['✒️','#d4663a'], tar1:['🏛️','#c98a2e'], cog1:['🌍','#3d9ad1'], tar2:['📜','#b07a35'], cog2:['🗺️','#2f8bbd'], felg:['💭','#9a6fd0']};
+const CUSTOM_COLS = ['#f26b3a', '#4c8df6', '#8b6cf0', '#21a8a0', '#2bb67d', '#e0567a', '#c98a2e', '#3d9ad1'];
+const lessonStyle = id => LESSON_STYLE[id] || (id && id[0] === 'c' ? ['📚', CUSTOM_COLS[parseInt(id.slice(1), 36) % CUSTOM_COLS.length]] : ['📚', '#8c7f74']);
 function lessonMinutes(exam, name, from = 0){ return R.filter(r => valid(r) && r.sinav === exam && r.ders === name && r.ts >= from).reduce((a, r) => a + (r.sureDk || 0), 0); }
 
 /* ---------- koça rapor ---------- */
@@ -1284,7 +1321,7 @@ function coachText(){
   const lastSame = minBetween(ws - WEEK, now - WEEK), dn = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
   const rows = []; let hit = 0;
   for (let i = 0; i < 7; i++){ const s = ws + i * DAY; if (s > now) break; const m = dayMin(dk(s)); if (m >= dayGoalOf(dk(s))) hit++; rows.push(dn[i] + '  ' + (m >= dayGoalOf(dk(s)) ? '✅' : m > 0 ? '🟧' : '⬜') + ' ' + fmtMin(m)); }
-  const les = {}; for (const r of R.filter(r => valid(r) && r.ts >= ws)){ const k = r.mod === 'deneme' ? 'Deneme' : r.sinav + ' ' + r.ders; les[k] = (les[k] || 0) + (r.sureDk || 0); }
+  const les = {}; for (const r of R.filter(r => valid(r) && r.ts >= ws)){ const k = r.mod === 'deneme' ? 'Deneme' : recName(r); les[k] = (les[k] || 0) + (r.sureDk || 0); }
   const top = Object.entries(les).sort((x, y) => y[1] - x[1]).slice(0, 4);
   const dens = R.filter(r => valid(r) && r.mod === 'deneme' && r.ts >= ws);
   const topics = Object.values(M.topics || {}).filter(t => t.ts >= ws).length;
@@ -1431,10 +1468,14 @@ if (S.lastLesson){ ui.fExam = S.lastExam || 'TYT'; ui.fLesson = S.lastLesson; }
 function seg(k, opts, cur, cls = '', act = 'set'){ return '<div class="seg ' + cls + '">' + opts.map(([v, l]) => '<button data-act="' + act + '" data-k="' + k + '" data-v="' + esc(v) + '" class="' + (String(cur) === String(v) ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'; }
 function chipsSet(k, opts, cur, num){ return '<div class="chips">' + opts.map(([v, l]) => '<button class="cp ' + (String(cur) === String(v) ? 'on' : '') + '" data-act="set" data-k="' + k + '" data-v="' + esc(v) + '"' + (num ? ' data-num="1"' : '') + '>' + esc(l) + '</button>').join('') + '</div>'; }
 function stepper(k, v, min, max, step = 1, tgt = 'ui'){ return '<div class="stp"><button data-act="step" data-t="' + tgt + '" data-k="' + k + '" data-d="' + (-step) + '" data-min="' + min + '" data-max="' + max + '" aria-label="azalt">−</button><div class="v num">' + v + '</div><button data-act="step" data-t="' + tgt + '" data-k="' + k + '" data-d="' + step + '" data-min="' + min + '" data-max="' + max + '" aria-label="artır">+</button></div>'; }
-function fixLesson(p){ const ls = lessonsFor(ui[p + 'Exam']); if (!ls.find(l => l.name === ui[p + 'Lesson'])) ui[p + 'Lesson'] = ls[0] ? ls[0].name : null; return ls; }
-const noAyt = '<div class="empty">Dil alanında AYT dersi yok (YDT ayrı bir sınav). Alanını <b>Ben → Ayarlar</b> bölümünden değiştirebilirsin.</div>';
+function fixExam(p){ const ex = trackExams(); if (!ex.includes(ui[p + 'Exam'])) ui[p + 'Exam'] = ex[0]; return ui[p + 'Exam']; }
+function fixLesson(p){ fixExam(p); const ls = lessonsFor(ui[p + 'Exam']); if (!ls.find(l => l.name === ui[p + 'Lesson'])) ui[p + 'Lesson'] = ls[0] ? ls[0].name : null; return ls; }
+const noAytTxt = '<div class="empty">Dil alanında AYT dersi yok (YDT ayrı bir sınav). Alanını <b>Ben → Ayarlar</b> bölümünden değiştirebilirsin.</div>';
+const noLessonTxt = '<div class="empty">Henüz ders eklemedin. Çalıştığın dersleri ekle, hepsi burada seçilebilir olsun.<br><button class="btn s pr" style="margin-top:10px" data-act="addLesson">Ders ekle</button></div>';
+function noLs(e){ return isCustomExam(e) ? noLessonTxt : noAytTxt; }
+function examSeg(p, cls = 'big', names){ const ex = trackExams(); if (ex.length < 2) return ''; return seg(p + 'Exam', ex.map(e => [e, names ? names(e) : e]), ui[p + 'Exam'], cls); }
 function topicInput(k, exam, lesson){ const ts = lesson ? topicsOf(exam, lesson) : []; return '<input class="inp" data-inp="ui" data-k="' + k + '" value="' + esc(ui[k]) + '" placeholder="Konu seç ya da yaz" maxlength="60" list="dl-' + k + '"><datalist id="dl-' + k + '">' + ts.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>'; }
-function lessonBlock(p){ const ls = fixLesson(p); return '<div class="lbl">SINAV</div>' + seg(p + 'Exam', [['TYT', 'TYT'], ['AYT', 'AYT']], ui[p + 'Exam'], 'big') + '<div class="lbl">DERS</div>' + (ls.length ? chipsSet(p + 'Lesson', ls.map(l => [l.name, l.name]), ui[p + 'Lesson']) : noAyt); }
+function lessonBlock(p){ const ls = fixLesson(p), e = ui[p + 'Exam'], es = examSeg(p); return (es ? '<div class="lbl">SINAV</div>' + es : '') + '<div class="lbl">DERS</div>' + (ls.length ? chipsSet(p + 'Lesson', ls.map(l => [l.name, l.name]), ui[p + 'Lesson']).replace(/<\/div>$/, isCustomExam(e) ? '<button class="cp add" data-act="addLesson">+ Ders ekle</button></div>' : '</div>') : noLs(e)); }
 
 /* ---------- HUD ---------- */
 function renderHUD(){
@@ -1458,7 +1499,7 @@ function vHome(){
     '<button class="mini" data-act="askPledge">' + (pl ? 'Bugünkü söz: ' + fmtMin(pl.min) : 'Bugün için söz ver') + '</button>'];
   const cb = comboState(); if (cb.active) minis.push('<span class="mini">Kombo ×' + cb.next.toFixed(1) + '</span>');
   if (boostActive()) minis.push('<span class="mini">×2 XP aktif</span>');
-  return '<section class="greet"><h1>' + greeting() + ', ' + esc(P.name || 'şampiyon') + '.</h1><div class="d">' + date + (dte != null && dte >= 0 ? '. YKS\'ye ' + dte + ' gün kaldı.' : '') + '</div></section>' +
+  return '<section class="greet"><h1>' + greeting() + ', ' + esc(P.name || 'şampiyon') + '.</h1><div class="d">' + date + (dte != null && dte >= 0 ? '. ' + TRACKS[track()].cd + ' ' + dte + ' gün kaldı.' : '') + '</div></section>' +
     '<section class="today' + (done ? ' done' : '') + '">' + ring + '<div class="info"><div class="big">' + (done ? '<mark>Bugünkü hedef tamam.</mark>' : 'Bugün ' + Math.floor(tm) + ' dakika çalıştın.') + '</div><div class="mu sm">' + (done ? 'Hedefin ' + goal + ' dakikaydı. Şu an ' + Math.floor(tm) + ' dakikadasın.' : 'Hedefin ' + goal + ' dakika, ' + Math.ceil(goal - tm) + ' dakika kaldı.') + '</div></div></section>' +
     nd.slice(0, 1).map(([e, t]) => '<p class="note">' + esc(t) + '</p>').join('') +
     homeSocialCard() + (risk ? '<section class="risk"><b>' + risk.count + ' günlük serin bugün bitmesin.</b><span>Gün bitmeden ' + risk.left + ' saat var. 20 dakikalık bir tur seriyi korur.</span></section>' : '') +
@@ -1574,25 +1615,25 @@ function setupLegend(){
     '<button class="btn pr mega" data-act="startLegend"' + (ls.length ? '' : ' disabled') + '>' + lg.av + ' ' + lg.n.split(' ').pop().toLocaleUpperCase('tr') + ' İLE BAŞLA</button>';
 }
 function techBanner(t, k){ return '<section class="card golden"><div class="row"><div style="font-size:26px">' + t.e + '</div><div style="flex:1"><b>Teknik: ' + t.n + '</b><div class="mu xs">' + esc(t.s) + '</div></div><button class="btn s gh" data-act="set" data-k="' + k + '" data-v="">✕</button></div></section>'; }
-function denemeDefMin(e){ return e === 'TYT' ? 165 : 180; }
+function denemeDefMin(e){ return e === 'TYT' ? 165 : e === 'LGS' ? 155 : 180; }
 function vDeneme(){
-  const e = ui.dExam, ls = lessonsFor(e), inp = ui.dIn[e];
-  const rows = ls.map(l => { const v = inp[l.id] || {}; const d = int(v.d), y = int(v.y); const bad = d + y > l.max; return '<div class="den"><div><b style="font-size:14px">' + l.name + '</b><div class="mu xs">' + l.max + ' soru</div></div><input type="number" inputmode="numeric" min="0" max="' + l.max + '" placeholder="D" value="' + (v.d ?? '') + '" data-inp="den" data-l="' + l.id + '" data-f="d" aria-label="' + l.name + ' doğru"><input type="number" inputmode="numeric" min="0" max="' + l.max + '" placeholder="Y" value="' + (v.y ?? '') + '" data-inp="den" data-l="' + l.id + '" data-f="y" aria-label="' + l.name + ' yanlış"><div class="nt ' + (bad ? 'bad' : '') + '" id="dn-' + l.id + '">' + (bad ? '!' : r2(d - y / 4)) + '</div></div>'; }).join('');
-  const goal = e === 'TYT' ? S.goalTYT : S.goalAYT;
-  return '<section class="card">' + seg('dExam', [['TYT', 'TYT Denemesi'], ['AYT', 'AYT Denemesi']], e, 'big') +
+  const e = fixExam('d'), ls = lessonsFor(e), inp = ui.dIn[e] = ui.dIn[e] || {}, wd = wrongDiv(e);
+  const rows = ls.map(l => { const v = inp[l.id] || {}; const d = int(v.d), y = int(v.y); const bad = d + y > l.max; return '<div class="den"><div><b style="font-size:14px">' + l.name + '</b><div class="mu xs">' + l.max + ' soru</div></div><input type="number" inputmode="numeric" min="0" max="' + l.max + '" placeholder="D" value="' + (v.d ?? '') + '" data-inp="den" data-l="' + l.id + '" data-f="d" aria-label="' + l.name + ' doğru"><input type="number" inputmode="numeric" min="0" max="' + l.max + '" placeholder="Y" value="' + (v.y ?? '') + '" data-inp="den" data-l="' + l.id + '" data-f="y" aria-label="' + l.name + ' yanlış"><div class="nt ' + (bad ? 'bad' : '') + '" id="dn-' + l.id + '">' + (bad ? '!' : netOf(e, d, y)) + '</div></div>'; }).join('');
+  const goal = S['goal' + e];
+  return '<section class="card">' + (examSeg('d', 'big', x => x + ' Denemesi') || '<h3>' + e + ' Denemesi</h3><div class="mu xs">' + ls.reduce((a, l) => a + l.max, 0) + ' soru · ' + wd + ' yanlış 1 doğruyu götürür</div>') +
     (ls.length ? '<div class="den h" style="margin-top:10px"><div>DERS</div><div style="text-align:center">DOĞRU</div><div style="text-align:center">YANLIŞ</div><div style="text-align:right">NET</div></div>' + rows +
     '<div class="lbl">DENEME SÜRESİ (dk)</div><input class="inp" type="number" inputmode="numeric" data-inp="ui" data-k="dMin" value="' + (ui.dMin ?? denemeDefMin(e)) + '">' +
-    '<div class="netbig" style="margin-top:14px">Toplam net<b id="dTot">' + denemeTotal() + '</b></div><div class="mu xs" style="text-align:center">' + (goal ? '🎯 Hedefin: ' + goal + ' net · ' : '') + 'XP = net × 3 + 30 · Pazar günü boss\'a ×2 hasar</div>' : noAyt) +
+    '<div class="netbig" style="margin-top:14px">Toplam net<b id="dTot">' + denemeTotal() + '</b></div><div class="mu xs" style="text-align:center">' + (goal ? '🎯 Hedefin: ' + goal + ' net · ' : '') + 'XP = net × 3 + 30 · Pazar günü boss\'a ×2 hasar</div>' : noLs(e)) +
     '</section>' + (ls.length ? '<button class="btn pr mega" data-act="saveDeneme">📝 DENEMEYİ KAYDET</button>' : '') + denemeHistory();
 }
-function denemeTotal(){ const e = ui.dExam; return r2(lessonsFor(e).reduce((a, l) => { const v = ui.dIn[e][l.id] || {}; return a + int(v.d) - int(v.y) / 4; }, 0)); }
+function denemeTotal(){ const e = ui.dExam, wd = wrongDiv(e) || Infinity, inp = ui.dIn[e] || {}; return r2(lessonsFor(e).reduce((a, l) => { const v = inp[l.id] || {}; return a + int(v.d) - int(v.y) / wd; }, 0)); }
 function denemeHistory(){
   const ds = R.filter(r => r.mod === 'deneme').slice(-10).reverse(); if (!ds.length) return '';
   return '<section class="card"><h3>Deneme geçmişi</h3><div class="list">' + ds.map(r => '<details class="li" style="display:block"><summary class="row"><span class="tag">' + r.sinav + '</span><b style="flex:1">' + r.net + ' net</b><span class="mu xs">' + shortDate(r.ts) + (r.supheli ? ' · şüpheli' : '') + '</span></summary><div style="margin-top:8px">' + (r.detay || []).map(d => '<div class="xpl"><span>' + esc(d.ders) + '</span><span>' + d.dogru + 'D ' + d.yanlis + 'Y · <b>' + d.net + '</b></span></div>').join('') + '</div></details>').join('') + '</div></section>';
 }
 function recentList(f, title){
   const rs = R.filter(f).slice(-5).reverse(); if (!rs.length) return '';
-  return '<section class="card"><h3>' + title + '</h3><div class="list">' + rs.map(r => '<div class="li"><div class="ic">' + ({mac:'⚔️', odak:'🎯', pomodoro:'🍅', deneme:'📝'}[r.mod]) + '</div><div class="t"><b style="font-size:14px">' + esc(r.sinav + ' ' + r.ders) + '</b>' + (r.konu ? ' <span class="mu xs">' + esc(r.konu) + '</span>' : '') + '<div class="mu xs">' + stamp(r.startTs || r.ts) + ' · ' + fmtMin(r.sureDk) + (r.mod === 'mac' ? ' · ' + r.dogru + 'D ' + r.yanlis + 'Y ' + r.bos + 'B · ' + r.net + ' net' : '') + (r.supheli ? ' · <span class="bad">şüpheli</span>' : '') + '</div></div><div class="pill gold">+' + r.xp + '</div></div>').join('') + '</div></section>';
+  return '<section class="card"><h3>' + title + '</h3><div class="list">' + rs.map(r => '<div class="li"><div class="ic">' + ({mac:'⚔️', odak:'🎯', pomodoro:'🍅', deneme:'📝'}[r.mod]) + '</div><div class="t"><b style="font-size:14px">' + esc(recName(r)) + '</b>' + (r.konu ? ' <span class="mu xs">' + esc(r.konu) + '</span>' : '') + '<div class="mu xs">' + stamp(r.startTs || r.ts) + ' · ' + fmtMin(r.sureDk) + (r.mod === 'mac' ? ' · ' + r.dogru + 'D ' + r.yanlis + 'Y ' + r.bos + 'B · ' + r.net + ' net' : '') + (r.supheli ? ' · <span class="bad">şüpheli</span>' : '') + '</div></div><div class="pill gold">+' + r.xp + '</div></div>').join('') + '</div></section>';
 }
 
 /* ---------- Bilgi kartları ---------- */
@@ -1600,7 +1641,7 @@ function vFlash(){
   const due = dueFlash(); const tabs = seg('flTab', [['review', 'Tekrar (' + due.length + ')'], ['add', 'Kart ekle'], ['list', 'Tümü (' + M.flash.length + ')']], ui.flTab);
   if (ui.flTab === 'add'){ const ls = fixLesson('fl');
     return tabs + '<section class="card">' + lessonBlock('fl') + '<div class="lbl">ÖN YÜZ (soru / kavram)</div><textarea class="inp" id="flF" style="min-height:80px;font-family:inherit;font-size:16px" maxlength="300" placeholder="örn. sin²x + cos²x = ?"></textarea><div class="lbl">ARKA YÜZ (cevap)</div><textarea class="inp" id="flB" style="min-height:80px;font-family:inherit;font-size:16px" maxlength="500" placeholder="örn. 1"></textarea><button class="btn pr w" style="margin-top:12px" data-act="flashAdd"' + (ls.length ? '' : ' disabled') + '>➕ Kartı ekle</button></section><div class="mu xs" style="text-align:center">Kartlar 1, 3, 7, 15 ve 30 gün arayla tekrar karşına çıkar. Her tekrar +2 XP.</div>'; }
-  if (ui.flTab === 'list') return tabs + (M.flash.length ? '<div class="list">' + M.flash.slice().reverse().map(c => '<div class="li"><div class="t"><b style="font-size:14px">' + esc(c.f) + '</b><div class="mu xs">' + esc(c.exam + ' ' + c.lesson) + ' · kutu ' + c.box + ' · ' + (c.due <= todayKey() ? 'bugün' : c.due) + '</div></div><button class="btn s gh" data-act="flashDel" data-v="' + c.id + '" aria-label="Sil">🗑️</button></div>').join('') + '</div>' : '<div class="empty">Henüz kart yok. "Kart ekle" ile başla.</div>');
+  if (ui.flTab === 'list') return tabs + (M.flash.length ? '<div class="list">' + M.flash.slice().reverse().map(c => '<div class="li"><div class="t"><b style="font-size:14px">' + esc(c.f) + '</b><div class="mu xs">' + esc(lname(c.exam, c.lesson)) + ' · kutu ' + c.box + ' · ' + (c.due <= todayKey() ? 'bugün' : c.due) + '</div></div><button class="btn s gh" data-act="flashDel" data-v="' + c.id + '" aria-label="Sil">🗑️</button></div>').join('') + '</div>' : '<div class="empty">Henüz kart yok. "Kart ekle" ile başla.</div>');
   return tabs + (due.length ? '<section class="card" style="text-align:center"><div style="font-size:44px">🃏</div><div class="ttl">' + due.length + ' kart seni bekliyor</div><div class="mu sm">Her kart +2 XP</div><button class="btn pr mega" style="margin-top:12px" data-act="flashStart">▶ TEKRARA BAŞLA</button></section>' : '<div class="empty">Bugün tekrar edilecek kart yok 🎉<br>Yeni kart ekleyebilirsin.</div>');
 }
 
@@ -1610,8 +1651,8 @@ function vMap(){
   if (ui.mapTab === 'coll') return tabs + vCollection();
   const ls = fixLesson('map'); const ex = ui.mapExam, le = ui.mapLesson;
   const ts = le ? topicsOf(ex, le) : []; const done = ts.filter(t => M.topics[tkey(ex, le, t)]).length;
-  return tabs + '<section class="card">' + seg('mapExam', [['TYT', 'TYT'], ['AYT', 'AYT']], ex) + '<div style="margin-top:10px">' + (ls.length ? chipsSet('mapLesson', ls.map(l => [l.name, l.name]), le) : noAyt) + '</div></section>' +
-    (le ? '<section class="card"><div class="ch"><h3>' + esc(ex + ' ' + le) + '</h3><span class="pill gold">' + done + '/' + ts.length + '</span></div><div class="bar" style="height:10px"><i style="width:' + (ts.length ? done / ts.length * 100 : 0) + '%;background:var(--gd)"></i></div><div class="path">' +
+  return tabs + '<section class="card">' + examSeg('map', '') + '<div style="margin-top:10px">' + (ls.length ? chipsSet('mapLesson', ls.map(l => [l.name, l.name]), le).replace(/<\/div>$/, isCustomExam(ex) ? '<button class="cp add" data-act="addLesson">+ Ders ekle</button></div>' : '</div>') : noLs(ex)) + '</div></section>' +
+    (le ? '<section class="card"><div class="ch"><h3>' + esc(lname(ex, le)) + '</h3><span class="pill gold">' + done + '/' + ts.length + '</span></div><div class="bar" style="height:10px"><i style="width:' + (ts.length ? done / ts.length * 100 : 0) + '%;background:var(--gd)"></i></div><div class="path">' +
       ts.map((t, i) => { const k = tkey(ex, le, t), d = M.topics[k], st = topicStats(ex, le, t); const cls = d ? 'done' : st.n ? 'prog' : ''; const rar = d ? cardRarity(d.min) : null;
         return '<button class="node ' + cls + '" style="--x:' + [0, 1, 2, 1][i % 4] + '" data-act="topic" data-v="' + esc(t) + '"><span class="nb"' + (rar ? ' style="border-color:' + rar.c + '"' : '') + '>' + (d ? '🎴' : st.n ? '⏳' : (i + 1)) + '</span><span class="nt">' + esc(t) + (st.min ? '<i>' + fmtMin(st.min) + '</i>' : '') + '</span></button>'; }).join('') +
       '</div><button class="btn s gh w" data-act="addTopic">➕ Kendi konunu ekle</button></section>' : '');
@@ -1690,9 +1731,11 @@ function weakLessons(){
   return out.sort((a, b) => a.pct - b.pct).slice(0, 3);
 }
 function goalCard(){
-  const d = daysToExam(); const tn = lastDenemeNet('TYT'), an = lastDenemeNet('AYT');
-  const row = (ex, g, n) => { if (!g) return ''; const p = n == null ? 0 : Math.max(0, Math.min(1, n / g)); return '<div style="margin:8px 0"><div class="row sm"><b style="flex:1">' + ex + ' hedef: ' + g + ' net</b><span>' + (n == null ? 'henüz deneme yok' : 'son: ' + n + ' net') + '</span></div><div class="bar" style="height:10px"><i style="width:' + (p * 100) + '%;background:var(--gd)"></i></div></div>'; };
-  return '<section class="card"><div class="ch"><h3>Hedef</h3>' + (d != null ? '<span class="pill gold">YKS\'ye ' + Math.max(0, d) + ' gün</span>' : '') + '</div>' + (S.goalTYT || S.goalAYT ? row('TYT', S.goalTYT, tn) + row('AYT', S.goalAYT, an) : '<div class="mu sm">Hedef netini <b>Ayarlar</b>\'dan gir, ilerlemen burada görünsün.</div>') + '</section>';
+  const d = daysToExam(), t = track(), ex = hasNets() ? trackExams() : [];
+  const row = (e, g, n) => { if (!g) return ''; const p = n == null ? 0 : Math.max(0, Math.min(1, n / g)); return '<div style="margin:8px 0"><div class="row sm"><b style="flex:1">' + e + ' hedef: ' + g + ' net</b><span>' + (n == null ? 'henüz deneme yok' : 'son: ' + n + ' net') + '</span></div><div class="bar" style="height:10px"><i style="width:' + (p * 100) + '%;background:var(--gd)"></i></div></div>'; };
+  const anyGoal = ex.some(e => S['goal' + e]);
+  if (!ex.length && d == null) return '';
+  return '<section class="card"><div class="ch"><h3>Hedef</h3>' + (d != null ? '<span class="pill gold">' + TRACKS[t].cd + ' ' + Math.max(0, d) + ' gün</span>' : '') + '</div>' + (ex.length ? (anyGoal ? ex.map(e => row(e, S['goal' + e], lastDenemeNet(e))).join('') : '<div class="mu sm">Hedef netini <b>Ayarlar</b>\'dan gir, ilerlemen burada görünsün.</div>') : '<div class="mu sm">Sınav tarihini Ayarlar\'dan değiştirebilirsin.</div>') + '</section>';
 }
 function vReport(){
   const ws = sow(Date.now()), a = weekStats(ws), b = weekStats(ws - WEEK);
@@ -1744,9 +1787,7 @@ function vSettings(){
     '<section class="card"><h3>Profil</h3><div class="lbl">KULLANICI ADI</div><div class="row"><input class="inp" id="pName" value="' + esc(P.name) + '" maxlength="20" placeholder="Adın"><button class="btn s pr" data-act="saveName">Kaydet</button></div>' +
     '<div class="lbl">AVATAR</div><div class="chips">' + AVATARS.map(a => '<button class="cp ' + (P.avatar === a ? 'on' : '') + '" style="font-size:22px;padding:6px 10px" data-act="setAva" data-v="' + a + '">' + a + '</button>').join('') + '</div></section>' +
     '<section class="card"><h3>Koçum</h3><div class="mu sm">Numarasını yazarsan rapor doğrudan onun WhatsApp sohbetinde açılır. Boş bırakırsan kime göndereceğini sen seçersin.</div><div class="lbl">KOÇUN WHATSAPP NUMARASI</div><input class="inp" type="tel" inputmode="tel" data-inp="S" data-k="coachPhone" value="' + esc(S.coachPhone || '') + '" placeholder="örn. 0532 123 45 67"></section>' +
-    '<section class="card"><h3>Hedef ve sınav</h3><div class="lbl">SINAV TARİHİ (TYT)</div><input class="inp" type="date" data-inp="S" data-k="examDate" value="' + esc(S.examDate) + '"><div class="mu xs" style="margin-top:4px">2027 YKS: TYT 19 Haziran, AYT 20 Haziran 2027 (ÖSYM).</div>' +
-    '<div class="g2"><div><div class="lbl">TYT HEDEF NET</div><input class="inp" type="number" inputmode="decimal" min="0" max="120" data-inp="S" data-k="goalTYT" value="' + esc(S.goalTYT) + '" placeholder="örn. 90"></div><div><div class="lbl">AYT HEDEF NET</div><input class="inp" type="number" inputmode="decimal" min="0" max="80" data-inp="S" data-k="goalAYT" value="' + esc(S.goalAYT) + '" placeholder="örn. 55"></div></div></section>' +
-    '<section class="card"><h3>Alan</h3><div class="mu sm" style="margin-bottom:8px">Alanına ait olmayan AYT dersleri gizlenir.</div>' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (S.field === k ? 'on' : '') + '" style="margin:0 6px 6px 0" data-act="setS" data-k="field" data-v="' + k + '">' + f.n + '</button>').join('') + '</section>' +
+    trackSettings() +
     '<section class="card"><h3>Oyun ve zorluk</h3><div class="set"><div><b>Oyun süresi oranı</b><div class="mu xs">1 saat çalışma = ' + S.ratio + ' dk oyun</div></div></div>' + stepper('ratio', S.ratio, 5, 60, 5, 's') +
      '<div class="lbl">MOD</div>' + seg('difficulty', [['normal', 'Normal'], ['hardcore', 'Hardcore']], S.difficulty, '', 'setS') +
      '<div class="mu xs" style="margin-top:6px">' + (S.difficulty === 'hardcore' ? 'Canlar biterse 300 XP gider (seviye düşebilir) ve oyun bankan sıfırlanır.' : 'Canlar biterse 100 XP gider ama seviyen düşmez.') + ' Çalışmadığın her gün 1 can gider; sözünü tuttuğun gün 1 can geri gelir.</div>' +
@@ -1758,6 +1799,22 @@ function vSettings(){
     '<section class="card"><h3>Telefona kur</h3><div class="sm"><b>Android (Chrome):</b> ⋮ menüsü → <b>Uygulamayı yükle</b>.<br><b>iPhone (Safari):</b> Paylaş → <b>Ana Ekrana Ekle</b>.</div>' + (isStandalone() ? '<div class="ok sm" style="margin-top:8px;font-weight:800">✓ Uygulama olarak çalışıyor</div>' : '<button class="btn pr w" style="margin-top:10px" data-act="install">📲 Şimdi kur</button>') + '</section>' +
     '<section class="card"><h3>Tehlikeli bölge</h3><button class="btn dg w" data-act="reset">Tüm verileri sıfırla</button></section>' +
     '<div class="mu xs" style="text-align:center">YKS Arena v' + VER + '</div>';
+}
+
+function trackSettings(){
+  const t = track();
+  let h = '<section class="card"><h3>Ne için çalışıyorsun?</h3><div class="mu sm" style="margin-bottom:8px">Dersler, deneme ve konu haritası buna göre değişir. Eski kayıtların silinmez.</div><div class="trk">' +
+    Object.entries(TRACKS).map(([k, x]) => '<button class="' + (t === k ? 'on' : '') + '" data-act="setTrack" data-v="' + k + '"><b>' + x.n + '</b><span class="mu xs">' + x.d + '</span></button>').join('') + '</div></section>';
+  const date = (lbl, note) => '<div class="lbl">' + lbl + '</div><input class="inp" type="date" data-inp="S" data-k="examDate" value="' + esc(S.examDate || '') + '">' + (note ? '<div class="mu xs" style="margin-top:4px">' + note + '</div>' : '');
+  const goal = (e, mx, ph) => '<div><div class="lbl">' + e + ' HEDEF NET</div><input class="inp" type="number" inputmode="decimal" min="0" max="' + mx + '" data-inp="S" data-k="goal' + e + '" value="' + esc(S['goal' + e] || '') + '" placeholder="örn. ' + ph + '"></div>';
+  if (t === 'yks') h += '<section class="card"><h3>Hedef ve sınav</h3>' + date('SINAV TARİHİ (TYT)', '2027 YKS: TYT 19 Haziran, AYT 20 Haziran 2027 (ÖSYM).') + '<div class="g2">' + goal('TYT', 120, 90) + goal('AYT', 80, 55) + '</div></section>' +
+    '<section class="card"><h3>Alan</h3><div class="mu sm" style="margin-bottom:8px">Alanına ait olmayan AYT dersleri gizlenir.</div>' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (S.field === k ? 'on' : '') + '" style="margin:0 6px 6px 0" data-act="setS" data-k="field" data-v="' + k + '">' + f.n + '</button>').join('') + '</section>';
+  else if (t === 'lgs') h += '<section class="card"><h3>Hedef ve sınav</h3>' + date('SINAV TARİHİ', 'Kesin tarihi MEB açıklar, açıklanınca buraya gir.') + '<div class="g2">' + goal('LGS', 90, 75) + '<div></div></div></section>';
+  else { const ex = trackExams()[0], ns = myLessonNames(ex);
+    h += '<section class="card"><h3>Derslerim</h3><div class="mu sm" style="margin-bottom:8px">' + (t === 'uni' ? 'Bu dönem aldığın dersleri ekle.' : 'Neye çalışıyorsan ekle: okul dersleri, dil, kitap, sertifika…') + '</div>' +
+      (ns.length ? '<div class="list">' + ns.map((n, i) => '<div class="li"><div class="t"><b style="font-size:14px">' + esc(n) + '</b></div><button class="btn s gh" data-act="delLesson" data-v="' + i + '" aria-label="' + esc(n) + ' dersini sil">Sil</button></div>').join('') + '</div>' : '<div class="mu sm">Henüz ders yok.</div>') +
+      '<button class="btn s pr w" style="margin-top:10px" data-act="addLesson">Ders ekle</button>' + date(t === 'uni' ? 'YAKLAŞAN SINAV (vize ya da final, isteğe bağlı)' : 'HEDEF TARİHİ (isteğe bağlı)', '') + '</section>'; }
+  return h;
 }
 
 /* ---------- ÇALIŞ MERKEZİ ---------- */
@@ -1780,7 +1837,7 @@ function vStudy(){
     '<div>' + lessonBlock('f') + '<div class="lbl">KONU (isteğe bağlı)</div>' + topicInput('fTopic', ui.fExam, ui.fLesson) + '</div>' +
     '<div class="mu xs">' + (ui.qMode === 'free' ? 'Sayaç ileri sayar, istediğin an bitirirsin. Her dakika +2 XP.' : S.pomoWork + ' dk odak, ' + S.pomoShort + ' dk mola. Her tam pomodoro ekstra XP kazandırır.') + '</div>' +
     '<button class="btn pr mega" data-act="qStart"' + (ls.length ? '' : ' disabled') + '>Başla</button></section>' +
-    '<h3 class="sh">Diğer çalışma yolları</h3><div class="modes">' + MODES.map(([id, e, n, d]) => '<button class="mode" data-act="openMode" data-v="' + id + '"><span class="me">' + e + '</span><b>' + n + '</b><span class="mu xs">' + d + '</span>' + (id === 'flash' && dueFlash().length ? '<i class="dot">' + dueFlash().length + '</i>' : '') + (id === 'yanlis' && dueWrongs().length ? '<i class="dot">' + dueWrongs().length + '</i>' : '') + '</button>').join('') + '</div>';
+    '<h3 class="sh">Diğer çalışma yolları</h3><div class="modes">' + MODES.filter(m => m[0] !== 'deneme' || hasNets()).map(m => m[0] === 'deneme' ? [m[0], m[1], m[2], trackExams().join('/') + ' netlerini kaydet'] : m).map(([id, e, n, d]) => '<button class="mode" data-act="openMode" data-v="' + id + '"><span class="me">' + e + '</span><b>' + n + '</b><span class="mu xs">' + d + '</span>' + (id === 'flash' && dueFlash().length ? '<i class="dot">' + dueFlash().length + '</i>' : '') + (id === 'yanlis' && dueWrongs().length ? '<i class="dot">' + dueWrongs().length + '</i>' : '') + '</button>').join('') + '</div>';
 }
 
 /* ---------- BEN ---------- */
@@ -1832,7 +1889,7 @@ function compareCard(){
     '<div class="legend"><span><i style="background:var(--ac)"></i>Bu hafta: <b style="color:var(--tx)">' + fmtMin(T) + '</b></span><span><i style="background:var(--sf3)"></i>Geçen hafta: <b style="color:var(--tx)">' + fmtMin(Lw) + '</b></span></div></section>';
 }
 function donutCard(rs, pn){
-  const g = {}; for (const r of rs){ const key = r.mod === 'deneme' ? 'Deneme' : r.sinav + ' ' + r.ders; if (!g[key]) g[key] = {m:0, col:r.mod === 'deneme' ? '#8c7f74' : lessonStyle(((EXAMS[r.sinav] || []).find(l => l.name === r.ders) || {}).id)[1]}; g[key].m += r.sureDk || 0; }
+  const g = {}; for (const r of rs){ const key = r.mod === 'deneme' ? 'Deneme' : recName(r); if (!g[key]) g[key] = {m:0, col:r.mod === 'deneme' ? '#8c7f74' : lessonStyle(((EXAMS[r.sinav] || []).find(l => l.name === r.ders) || {}).id)[1]}; g[key].m += r.sureDk || 0; }
   let arr = Object.entries(g).map(([n, v]) => ({n, ...v})).sort((a, b) => b.m - a.m); const tot = arr.reduce((a, x) => a + x.m, 0);
   if (!tot) return '<section class="card"><h3>Derslere göre dağılım</h3><div class="empty">' + pn + ' henüz kayıt yok. İlk turunu başlat, grafik burada belirsin.</div></section>';
   if (arr.length > 6){ const rest = arr.slice(5).reduce((a, x) => a + x.m, 0); arr = arr.slice(0, 5).concat([{n:'Diğer', m:rest, col:'#c9bcae'}]); }
@@ -1911,9 +1968,9 @@ const elapsedOf = (s, start = s.startTs) => (s.pauseStart || Date.now()) - start
 /* ---------- ses, titreşim, bildirim, uyku engeli ---------- */
 let actx = null;
 function ensureAudio(){ try { if (!actx){ const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); } if (actx && actx.state === 'suspended') actx.resume(); } catch (e) {} }
-function tone(seq, type = 'square', vol = .2){ if (!S.sound || !actx) return; const sp = soundPack(); if (sp.type) type = sp.type; try { let t = actx.currentTime + .02; for (const [f, d] of seq){ if (f){ const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f * sp.mul; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + .03); } t += d; } } catch (e) {} }
+function tone(seq, type = 'sine', vol = .2){ if (!S.sound || !actx) return; const sp = soundPack(); type = sp.type || (type === 'square' ? 'triangle' : type); vol = Math.min(vol, .2) * .45; try { let t = actx.currentTime + .02; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.connect(actx.destination); for (const [f, d] of seq){ if (f){ const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f * sp.mul; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .025); g.gain.exponentialRampToValueAtTime(.0001, t + d + .08); o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + .12); } t += d; } } catch (e) {} }
 function vib(p){ if (S.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} }
-function alarm(){ tone([[880, .14], [0, .07], [880, .14], [0, .07], [1320, .32], [0, .2], [880, .14], [0, .07], [880, .14], [0, .07], [1320, .4]]); vib([300, 120, 300, 120, 600]); }
+function alarm(){ tone([[659, .18], [0, .1], [784, .18], [0, .1], [988, .5], [0, .5], [659, .18], [0, .1], [784, .18], [0, .1], [988, .6]]); vib([300, 120, 300, 120, 600]); }
 const chime = () => tone([[660, .08], [880, .08], [1100, .16]], 'triangle', .18);
 const fanfare = () => tone([[523, .1], [659, .1], [784, .1], [1046, .3]], 'triangle', .22);
 let notifT = null;
@@ -1975,7 +2032,7 @@ function saveSes(){ Data.saveActive('session', SES); }
 
 function renderArena(){
   const s = SES, el = $('#ovArena');
-  const head = '<div class="atop"><div class="t">' + (s.chal ? 'Challenge' : {match:'⚔️ Soru Maçı', focus:'🎯 Odak Turu', pomo:'🍅 Pomodoro'}[s.type]) + '</div><span class="tag">' + esc(s.exam + ' ' + s.lesson) + '</span></div>' + (s.topic ? '<div class="mu sm" style="text-align:center">' + esc(s.topic) + '</div>' : '');
+  const head = '<div class="atop"><div class="t">' + (s.chal ? 'Challenge' : {match:'⚔️ Soru Maçı', focus:'🎯 Odak Turu', pomo:'🍅 Pomodoro'}[s.type]) + '</div><span class="tag">' + esc(lname(s.exam, s.lesson)) + '</span></div>' + (s.topic ? '<div class="mu sm" style="text-align:center">' + esc(s.topic) + '</div>' : '');
   const tech = s.tech ? TECHS.find(t => t.id === s.tech) : null;
   const techBox = tech ? '<details class="card"' + (s.type === 'match' ? '' : ' open') + '><summary><b>' + tech.e + ' ' + tech.n + '</b> <span class="mu xs">adımlar</span></summary><ol class="steps" style="margin-top:8px">' + tech.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '';
   if (s.type === 'match' && s.phase === 'entry'){ el.innerHTML = '<div class="in">' + head + entryHtml(s) + '</div>'; updateEntry(); return; }
@@ -1998,7 +2055,7 @@ function renderArena(){
   const comp = plan ? '<section class="card comp"><div class="av ' + (isWork ? 'work' : '') + '">' + lgd.av + '</div><div style="flex:1"><b>' + esc(lgd.n) + '</b><div class="sm">' + esc(isWork ? plan.workTxt : ph === 'ready' ? 'Hazır mısın? Bir tur daha!' : plan.brkTxt) + '</div><div class="mu xs" style="margin-top:2px">Tur ' + Math.min(s.rounds, s.done + (isWork ? 1 : 0)) + '/' + s.rounds + ' · ' + plan.work + ' dk / ' + plan.brk + ' dk</div></div></section>' : '';
   const col = isWork ? 'var(--ac)' : ph === 'ready' ? 'var(--gd)' : 'var(--ce)';
   let cur = s.done % s.rounds; if (cur === 0 && s.done > 0 && ph !== 'work') cur = s.rounds;
-  const chalBox = s.chal ? (() => { const c = chalById(s.chal); const ls = allLessons(); return '<section class="card"><div class="row"><b style="flex:1">' + esc(c.n) + '</b><span class="pill">' + CHAL_LV[c.lv] + '</span></div><div class="mu sm" style="margin-top:4px">Tur ' + Math.min(s.rounds, s.done + (isWork ? 1 : 0)) + ' / ' + s.rounds + ' · ' + fmtMin(s.done * s.work) + ' ders tamam</div><div class="bar" style="height:10px;margin-top:8px"><i style="width:' + (s.done / s.rounds * 100).toFixed(1) + '%"></i></div>' + (!isWork ? '<div class="lbl">Sıradaki turda ders</div><select class="inp" data-seslesson="1">' + ls.map(l => '<option value="' + l.exam + '|' + esc(l.name) + '"' + (l.exam === s.exam && l.name === s.lesson ? ' selected' : '') + '>' + l.exam + ' ' + esc(l.name) + '</option>').join('') + '</select>' : '') + '</section>'; })() : '';
+  const chalBox = s.chal ? (() => { const c = chalById(s.chal); const ls = allLessons(); return '<section class="card"><div class="row"><b style="flex:1">' + esc(c.n) + '</b><span class="pill">' + CHAL_LV[c.lv] + '</span></div><div class="mu sm" style="margin-top:4px">Tur ' + Math.min(s.rounds, s.done + (isWork ? 1 : 0)) + ' / ' + s.rounds + ' · ' + fmtMin(s.done * s.work) + ' ders tamam</div><div class="bar" style="height:10px;margin-top:8px"><i style="width:' + (s.done / s.rounds * 100).toFixed(1) + '%"></i></div>' + (!isWork ? '<div class="lbl">Sıradaki turda ders</div><select class="inp" data-seslesson="1">' + ls.map(l => '<option value="' + l.exam + '|' + esc(l.name) + '"' + (l.exam === s.exam && l.name === s.lesson ? ' selected' : '') + '>' + esc(lname(l.exam, l.name)) + '</option>').join('') + '</select>' : '') + '</section>'; })() : '';
   const dots = Array.from({length:s.rounds}, (_, i) => i < cur ? '🍅' : '⚪').join(' ');
   el.innerHTML = '<div class="in">' + head + kal + comp + chalBox + (plan || s.chal ? '' : '<div style="text-align:center;font-size:20px;letter-spacing:4px">' + dots + '</div>') + '<div class="bigmsg" style="font-size:22px">' + ({work:'🔥 ODAK', short:plan ? '🚶 MOLA' : '☕ KISA MOLA', long:'🛋️ UZUN MOLA', ready:'⏭ SIRADAKİ TUR HAZIR'}[ph]) + '</div>' +
     '<div class="ring">' + ringSvg('rg', col) + '<div class="c"><div class="time" id="aT">--:--</div><div class="sub" id="aS"></div></div></div>' + (isWork ? techBox : ph === 'ready' || plan ? '' : '<div class="pace">📱 Telefon serbest. Kalk, su iç, gözlerini dinlendir.</div>') +
@@ -2094,7 +2151,7 @@ async function saveMatch(){
   if (y && (s.hb || s.hi || s.hd)) rec.hata = {b:int(s.hb), i:int(s.hi), d:int(s.hd)};
   if (!c.sus){ if (c.isRec) M.cnt.records++; M.bests[c.key] = M.bests[c.key] == null ? c.net : Math.max(M.bests[c.key], c.net); M.combo = {count:c.count, lastEnd:rec.ts}; M.cnt.comboMax = Math.max(M.cnt.comboMax, c.mult); }
   const sum = commit(rec, c.lines, {record:c.isRec});
-  sum.title = '⚔️ ' + s.exam + ' ' + s.lesson; sum.stat = d + ' doğru · ' + y + ' yanlış · ' + c.b + ' boş · ' + fmtMin(rec.sureDk);
+  sum.title = '⚔️ ' + lname(s.exam, s.lesson); sum.stat = d + ' doğru · ' + y + ' yanlış · ' + c.b + ' boş · ' + fmtMin(rec.sureDk);
   endSession(); startBreak(sum);
 }
 function endSession(){ SES = null; saveSes(); clearTimeout(notifT); keepAwake(false); stopAmbient(); }
@@ -2125,7 +2182,7 @@ async function finishFocus(){
   if (!c.sus){ if (c.isRec) M.cnt.records++; M.bests.odak = Math.max(M.bests.odak || 0, min); }
   if (!c.sus && s.reviewId){ const rv = M.reviews.find(r => r.id === s.reviewId); if (rv){ rv.idx++; rv.created = rv.created; if (rv.idx >= REV_STEPS.length){ rv.done = true; M.cnt.reviewsDone++; c.lines.push({l:'🔁 Tekrar planı tamamlandı', xp:60}); } else c.lines.push({l:'🔁 Tekrar ' + rv.idx + '/4', xp:15}); } }
   const sum = commit(rec, c.lines, {record:c.isRec});
-  sum.title = '🎯 ' + s.exam + ' ' + s.lesson; sum.stat = fmtMin(rec.sureDk) + (s.topic ? ' · ' + s.topic : '') + (c.unint ? ' · kesintisiz' : ' · ' + (s.pauses || 0) + ' duraklama');
+  sum.title = '🎯 ' + lname(s.exam, s.lesson); sum.stat = fmtMin(rec.sureDk) + (s.topic ? ' · ' + s.topic : '') + (c.unint ? ' · kesintisiz' : ' · ' + (s.pauses || 0) + ' duraklama');
   const topic = s.topic, ex = s.exam, ls = s.lesson, wasReview = !!s.reviewId;
   endSession(); startBreak(sum);
   if (topic && !wasReview && !M.reviews.some(r => !r.done && r.topic === topic)) setTimeout(() => openModal({title:'🔁 Tekrar planına ekle?', body:'<p><b>' + esc(topic) + '</b> konusunu 1, 3, 7 ve 14 gün sonra kısa turlarla tekrar etmek ister misin? Unutmayı en çok bu engeller.</p>', buttons:[{l:'Ekle', c:'pr', f:() => { addReview(ex, ls, topic); toast('🔁 Tekrar planı oluşturuldu', 'ok'); }}, {l:'Şimdi değil', c:'gh'}]}), 2600);
@@ -2193,7 +2250,7 @@ async function finishPomo(){
 /* ---------- Deneme ---------- */
 async function saveDeneme(){
   const e = ui.dExam, ls = lessonsFor(e), inp = ui.dIn[e]; const det = []; let errs = [];
-  for (const l of ls){ const v = inp[l.id] || {}; const d = int(v.d), y = int(v.y); if (d + y > l.max) errs.push(l.name + ': en fazla ' + l.max + ' soru'); det.push({ders:l.name, soru:l.max, dogru:d, yanlis:y, bos:Math.max(0, l.max - d - y), net:r2(d - y / 4)}); }
+  for (const l of ls){ const v = inp[l.id] || {}; const d = int(v.d), y = int(v.y); if (d + y > l.max) errs.push(l.name + ': en fazla ' + l.max + ' soru'); det.push({ders:l.name, soru:l.max, dogru:d, yanlis:y, bos:Math.max(0, l.max - d - y), net:netOf(e, d, y)}); }
   if (errs.length){ toast('⚠️ ' + errs[0], 'bad'); return; }
   const ans = det.reduce((a, x) => a + x.dogru + x.yanlis, 0); if (!ans){ toast('En az bir derse doğru/yanlış gir', 'bad'); return; }
   const min = int(ui.dMin ?? denemeDefMin(e)) || denemeDefMin(e); const sus = min * 60 / ans < 15;
@@ -2223,23 +2280,44 @@ function endPlay(timeUp){
 }
 function lockInfo(){ const l = bankLock(); openModal({title:'🔒 Oyun bankası kilitli', body:'<p>Önce görev, sonra oyun! ' + (l.pledge ? 'Bugünkü sözün <b>' + l.need + ' dk</b>.' : 'Bugün en az <b>20 dk</b> çalışmalısın (ya da bir söz ver).') + ' Şu an <b>' + Math.floor(l.have) + ' dk</b> çalıştın, <b>' + Math.ceil(l.need - l.have) + ' dk</b> kaldı.</p><p class="mu">' + esc(line('idle')) + '</p>', buttons:[{l:'⚔️ Maça başla', c:'pr', f:() => openMode('mac')}, {l:'Tamam', c:'gh'}]}); }
 
-/* ---------- ambiyans sesi (internetsiz, üretilen gürültü) ---------- */
+/* ---------- ambiyans sesi (internetsiz, üretilen ses) ----------
+   Yumuşak olsun diye: stereo pembe/kahverengi gürültü, alçak geçiren filtre,
+   yavaş dalgalanma, 2 sn'de yükselme ve düşük varsayılan ses. */
 let amb = null, ambKind = 'off';
-function ambientBtn(){ return '<div class="seg" style="margin-top:2px">' + [['off', 'Sessiz'], ['rain', 'Yağmur'], ['brown', 'Derin'], ['white', 'Beyaz']].map(([k, l]) => '<button data-act="amb" data-v="' + k + '" class="' + (ambKind === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'; }
-function stopAmbient(){ if (amb){ try { amb.src.stop(); } catch (e) {} amb = null; } ambKind = 'off'; }
+const AMB = [['off', 'Sessiz'], ['rain', 'Yağmur'], ['wave', 'Dalga'], ['brown', 'Derin']];
+const ambVol = () => { const v = Number(S.ambVol); return isFinite(v) && S.ambVol !== '' && S.ambVol != null ? Math.max(0, Math.min(100, v)) : 35; };
+function ambientBtn(){ return '<div class="seg" style="margin-top:2px">' + AMB.map(([k, l]) => '<button data-act="amb" data-v="' + k + '" class="' + (ambKind === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
+  (ambKind !== 'off' ? '<label class="ambvol"><span class="mu xs">Ses</span><input type="range" min="5" max="100" step="1" value="' + ambVol() + '" data-inp="amb" aria-label="Ortam sesi seviyesi"></label>' : ''); }
+function ambGain(){ return Math.pow(ambVol() / 100, 1.6) * .55; }
+function setAmbVol(v){ S.ambVol = Math.round(v); saveS(); if (amb && actx) amb.m.gain.setTargetAtTime(ambGain(), actx.currentTime, .15); }
+function stopAmbient(){ if (amb){ const a = amb; amb = null; try { const t = actx.currentTime; a.m.gain.cancelScheduledValues(t); a.m.gain.setTargetAtTime(0, t, .2); setTimeout(() => { try { a.src.stop(); a.lfo && a.lfo.stop(); } catch (e) {} }, 900); } catch (e) {} } ambKind = 'off'; }
+function noiseBuf(kind){
+  const sr = actx.sampleRate, n = sr * 12, f = Math.floor(sr * .8), buf = actx.createBuffer(2, n, sr);
+  for (let ch = 0; ch < 2; ch++){
+    const raw = new Float32Array(n + f); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+    for (let i = 0; i < n + f; i++){
+      const w = Math.random() * 2 - 1;
+      if (kind === 'brown'){ last = (last + .02 * w) / 1.02; raw[i] = last; }
+      else { b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852; b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898; raw[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362; b6 = w * .115926; }
+    }
+    const d = buf.getChannelData(ch); let sq = 0;
+    for (let i = 0; i < n; i++){ const v = i < f ? raw[i] * (i / f) + raw[n + i] * (1 - i / f) : raw[i]; d[i] = v; sq += v * v; }
+    const k = .18 / Math.sqrt(sq / n || 1); for (let i = 0; i < n; i++) d[i] *= k;
+  }
+  return buf;
+}
 function startAmbient(kind){
   stopAmbient(); if (kind === 'off') return; ensureAudio(); if (!actx) return;
-  const len = actx.sampleRate * 4, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); let last = 0;
-  for (let i = 0; i < len; i++){
-    const w = Math.random() * 2 - 1;
-    if (kind === 'brown'){ last = (last + .02 * w) / 1.02; d[i] = last * 3.2; }
-    else if (kind === 'rain') d[i] = w * .5 * (Math.random() < .002 ? 3 : 1);
-    else d[i] = w * .35;
-  }
-  const src = actx.createBufferSource(); src.buffer = buf; src.loop = true; const g = actx.createGain();
-  if (kind === 'rain'){ const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = .4; src.connect(bp); bp.connect(g); g.gain.value = .9; }
-  else { src.connect(g); g.gain.value = kind === 'white' ? .12 : .5; }
-  g.connect(actx.destination); src.start(); amb = {src}; ambKind = kind;
+  const P = {rain:{n:'pink', hp:350, lp:3200, base:.9, depth:.08, rate:.17}, wave:{n:'pink', hp:60, lp:850, base:.6, depth:.4, rate:.085}, brown:{n:'brown', hp:30, lp:420, base:1, depth:.05, rate:.05}}[kind];
+  const src = actx.createBufferSource(); src.buffer = noiseBuf(P.n); src.loop = true;
+  const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = P.hp;
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = P.lp; lp.Q.value = .5;
+  const sw = actx.createGain(); sw.gain.value = P.base;
+  const lfo = actx.createOscillator(); lfo.frequency.value = P.rate; const ld = actx.createGain(); ld.gain.value = P.depth; lfo.connect(ld); ld.connect(sw.gain);
+  const m = actx.createGain(); m.gain.value = 0;
+  src.connect(hp); hp.connect(lp); lp.connect(sw); sw.connect(m); m.connect(actx.destination);
+  src.start(); lfo.start(); m.gain.setTargetAtTime(ambGain(), actx.currentTime, .7);
+  amb = {src, lfo, m}; ambKind = kind;
 }
 
 /* ---------- günlük değişim ve olaylar ---------- */
@@ -2309,7 +2387,7 @@ const A = {
   togS:async el => { const k = el.dataset.k; if (k === 'notify' && !S.notify){ if (!('Notification' in window)){ toast('Bu tarayıcı bildirimleri desteklemiyor', 'bad'); return; } try { const p = await Notification.requestPermission(); if (p !== 'granted'){ toast('Bildirim izni verilmedi', 'bad'); return; } } catch (e) { toast('Bildirim izni alınamadı', 'bad'); return; } } S[k] = !S[k]; saveS(); render(); },
   testSound:() => { ensureAudio(); alarm(); },
   startMatch:() => startMatch(),
-  quick:() => { const ls = lessonsFor('TYT'); const w = weakLessons()[0]; startMatch({exam:w ? w.exam : 'TYT', lesson:w ? w.name : ls[0].name, q:8, min:10, topic:'Mini maç'}); },
+  quick:() => { const ls = allLessons(); const w = weakLessons()[0] || ls[0]; if (!w){ A.addLesson(); return; } startMatch({exam:w.exam, lesson:w.name, q:8, min:10, topic:'Mini maç'}); },
   quickLesson:el => { ui.mExam = el.dataset.e; ui.mLesson = el.dataset.l; openMode('mac'); },
   finishMatch:async () => { const s = SES; if (Date.now() - s.startTs < s.durMs - 1000 && !(await ask('Maçı süre dolmadan bitirmek istiyor musun? Neti yüksekse hız bonusu alırsın.', 'Bitir'))) return; s.phase = 'entry'; s.endTs = Math.min(Date.now(), s.startTs + s.durMs); s.timeUp = false; saveSes(); clearTimeout(notifT); renderArena(); },
   cancelSes:async () => { if (!(await ask('Bu tur kaydedilmeden silinecek.', 'Sil', true))) return; const wasMatch = SES.type === 'match'; endSession(); render(); renderOverlays(); if (wasMatch) toast(line('quit'), 'bad'); },
@@ -2326,7 +2404,7 @@ const A = {
   pledge:el => { const m = Number(el.dataset.v); M.pledge = {day:todayKey(), min:m, kept:todayMin() >= m}; if (M.pledge.kept){ M.xp += m; M.cnt.pledgesKept++; } saveM(); closeModal(); toast('🤝 Söz verildi: ' + fmtMin(m) + '. Tut bakalım!', 'gold'); render(); },
   doReview:el => { const r = M.reviews.find(x => x.id === el.dataset.v); if (!r) return; startFocus({exam:r.exam, lesson:r.lesson, topic:r.topic, min:15, reviewId:r.id, tech:'spaced', kalkan:false}); },
   tryTech:el => { const t = TECHS.find(x => x.id === el.dataset.v); const c = t.try;
-    if (c.mode === 'match'){ ui.mTech = t.id; ui.mQ = c.q; ui.mMin = c.min; if (c.lesson){ ui.mExam = 'TYT'; ui.mLesson = c.lesson; } openMode('mac'); }
+    if (c.mode === 'match'){ ui.mTech = t.id; ui.mQ = c.q; ui.mMin = c.min; if (c.lesson && track() === 'yks'){ ui.mExam = 'TYT'; ui.mLesson = c.lesson; } openMode('mac'); }
     else { ui.fTech = t.id; if (c.min) ui.fPreset = c.min; openMode(c.mode === 'pomo' ? 'pomo' : 'odak'); }
     toast(t.e + ' ' + t.n + ' seçildi. Ayarları kontrol et ve başla!', 'ok'); },
   amb:el => { startAmbient(el.dataset.v); renderArena(); updateOverlays(); },
@@ -2338,6 +2416,16 @@ const A = {
   reset:() => openModal({title:'⚠️ Tüm verileri sıfırla', body:'<p>Bütün kayıtların, XP\'n, rozetlerin ve oyun bankan kalıcı olarak silinecek. Önce dışa aktarman önerilir.</p><p>Onaylamak için <b>SIFIRLA</b> yaz:</p><input class="inp" id="rsTxt" autocomplete="off">', buttons:[{l:'Kalıcı olarak sil', c:'dg', f:() => { if ($('#rsTxt').value.trim().toLocaleUpperCase('tr') !== 'SIFIRLA'){ toast('Onay metni yanlış', 'bad'); return false; } Data.resetAll(); location.reload(); }}, {l:'Vazgeç', c:'gh'}]}),
   install:async () => { const e = window._installEvt; if (!e){ openModal({title:'📲 Nasıl kurulur?', body:isIOS() ? iosSteps() : '<ol class="steps"><li>Chrome\'da sağ üstteki <b>⋮</b> menüsüne dokun.</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>\'yi seç.</li></ol>'}); return; } e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === 'dismissed') Store.save('installAsk', {last:Date.now()}); } catch (x) {} window._installEvt = null; render(); },
   onbAva:el => { document.querySelectorAll('[data-act="onbAva"]').forEach(b => b.classList.toggle('on', b === el)); window._onbAva = el.dataset.v; },
+  onbTrack:el => { document.querySelectorAll('[data-act="onbTrack"]').forEach(b => b.classList.toggle('on', b === el)); window._onbTrack = el.dataset.v; const fb = $('#onbFieldBox'); if (fb) fb.hidden = el.dataset.v !== 'yks'; },
+  setTrack:el => { const t = el.dataset.v; if (t === track()) return; applyTrack(t); saveS(); toast(TRACKS[t].n + ' moduna geçtin. Eski kayıtların duruyor.', 'ok'); render(); },
+  addLesson:() => { const ex = trackExams().find(isCustomExam); if (!ex) return;
+    openModal({title:'Ders ekle', body:'<input class="inp" id="newLesson" maxlength="40" placeholder="' + (ex === 'DERS' ? 'örn. Lineer Cebir' : 'örn. İngilizce') + '">', buttons:[{l:'Ekle', c:'pr', f:() => { const n = ($('#newLesson').value || '').trim().replace(/\s+/g, ' '); if (!n){ toast('Bir ders adı yaz', 'bad'); return false; }
+      const L = myLessonNames(ex); if (L.some(x => norm(x) === norm(n))){ toast('Bu ders zaten var', 'bad'); return false; } if (L.length >= 30){ toast('En fazla 30 ders ekleyebilirsin', 'bad'); return false; }
+      S.myLessons = Object.assign({}, S.myLessons, {[ex]:[...L, n]}); saveS(); ['f', 'm', 'map', 'fl', 'w'].forEach(p => { if (ui[p + 'Exam'] === ex || !ui[p + 'Lesson']) ui[p + 'Lesson'] = n; }); toast(n + ' eklendi', 'ok'); render(); }}, {l:'Vazgeç', c:'gh'}]});
+    setTimeout(() => { const i = $('#newLesson'); if (i) i.focus(); }, 80); },
+  delLesson:async el => { const ex = trackExams().find(isCustomExam); if (!ex) return; const L = myLessonNames(ex), n = L[int(el.dataset.v)]; if (n == null) return;
+    if (!(await ask(n + ' listeden çıkarılacak. Bu derse ait eski kayıtların silinmez.', 'Çıkar', true))) return;
+    S.myLessons = Object.assign({}, S.myLessons, {[ex]:L.filter((_, i) => i !== int(el.dataset.v))}); saveS(); render(); },
   onbField:el => { document.querySelectorAll('[data-act="onbField"]').forEach(b => b.classList.toggle('on', b === el)); window._onbField = el.dataset.v; },
   mclose:(el, e) => { if (e.target === el) closeModal(); },
   mbtn:el => { const b = mBtns[Number(el.dataset.i)]; const r = b && b.f ? b.f() : undefined; if (r !== false) closeModal(); }
@@ -2385,11 +2473,17 @@ function topicModal(t){
 function flashSession(ids, i, ok){
   if (i >= ids.length){ closeModal(); if (ids.length){ floatXP(ids.length * 2); chime(); const b = checkAch(); saveM(); b.forEach(x => toast(x.e + ' Rozet: ' + x.n, 'gold')); openModal({title:'🃏 Tekrar bitti', body:'<div style="text-align:center"><div class="ttl">' + ok + '/' + ids.length + ' bildin</div><div class="gold" style="font-weight:900">+' + ids.length * 2 + ' XP</div></div>'}); } render(); return; }
   const c = M.flash.find(x => x.id === ids[i]); if (!c) return flashSession(ids, i + 1, ok);
-  const show = back => openModal({title:'🃏 ' + (i + 1) + '/' + ids.length + ' · ' + esc(c.exam + ' ' + c.lesson), dismiss:false,
+  const show = back => openModal({title:'🃏 ' + (i + 1) + '/' + ids.length + ' · ' + esc(lname(c.exam, c.lesson)), dismiss:false,
     body:'<div class="card flc' + (back ? ' back' : '') + '">' + esc(back ? c.b : c.f) + '</div>' + (back ? '<div class="mu xs" style="text-align:center;margin-top:6px">Soru: ' + esc(c.f) + '</div>' : ''),
     buttons:back ? [{l:'✅ Bildim', c:'gr', f:() => { gradeFlash(c.id, true); flashSession(ids, i + 1, ok + 1); return false; }}, {l:'❌ Bilemedim', c:'dg', f:() => { gradeFlash(c.id, false); flashSession(ids, i + 1, ok); return false; }}]
       : [{l:'🔄 Çevir', c:'pr', f:() => { show(true); return false; }}, {l:'Bitir', c:'gh', f:() => { render(); }}]});
   show(false);
+}
+
+function applyTrack(t){
+  if (!TRACKS[t]) t = 'yks'; const was = track(); S.track = t;
+  if (t !== was){ if (t === 'yks' && !S.examDate) S.examDate = DEF_SETTINGS.examDate; else if (t !== 'yks' && S.examDate === DEF_SETTINGS.examDate) S.examDate = ''; }
+  ['f', 'm', 'd', 'map', 'fl', 'w'].forEach(p => { if (!trackExams().includes(ui[p + 'Exam'])){ ui[p + 'Exam'] = trackExams()[0]; ui[p + 'Lesson'] = null; } });
 }
 
 /* ---------- olay dinleyicileri ---------- */
@@ -2398,8 +2492,9 @@ document.addEventListener('input', e => {
   const el = e.target; const t = el.dataset.inp; if (!t) return;
   if (t === 'ui'){ ui[el.dataset.k] = el.value; return; }
   if (t === 'S'){ S[el.dataset.k] = el.value; saveS(); return; }
+  if (t === 'amb'){ setAmbVol(Number(el.value)); return; }
   if (t === 'ent'){ SES[el.dataset.k] = int(el.value); saveSes(); updateEntry(); return; }
-  if (t === 'den'){ const e2 = ui.dExam, id = el.dataset.l; ui.dIn[e2][id] = ui.dIn[e2][id] || {}; ui.dIn[e2][id][el.dataset.f] = el.value; const l = lessonsFor(e2).find(x => x.id === id); const v = ui.dIn[e2][id]; const d = int(v.d), y = int(v.y); const n = $('#dn-' + id); if (n){ n.textContent = d + y > l.max ? '!' : r2(d - y / 4); n.classList.toggle('bad', d + y > l.max); } $('#dTot').textContent = denemeTotal(); }
+  if (t === 'den'){ const e2 = ui.dExam, id = el.dataset.l; ui.dIn[e2][id] = ui.dIn[e2][id] || {}; ui.dIn[e2][id][el.dataset.f] = el.value; const l = lessonsFor(e2).find(x => x.id === id); const v = ui.dIn[e2][id]; const d = int(v.d), y = int(v.y); const n = $('#dn-' + id); if (n){ n.textContent = d + y > l.max ? '!' : netOf(e2, d, y); n.classList.toggle('bad', d + y > l.max); } $('#dTot').textContent = denemeTotal(); }
 });
 document.addEventListener('change', e => { const el = e.target; if (el.dataset.seslesson && SES){ const [ex, ...rest] = el.value.split('|'); SES.exam = ex; SES.lesson = rest.join('|'); saveSes(); toast('Sıradaki tur: ' + ex + ' ' + SES.lesson, 'ok'); return; } if (el.dataset.chg){ ui[el.dataset.chg] = el.value; render(); } });
 document.addEventListener('visibilitychange', () => {
@@ -2456,11 +2551,12 @@ function onCloudReady(){
   if (Cloud.user && (window._onb === 'google' || Store.get('onbGoogle', 0))){ Store.remove('onbGoogle'); onbName((Cloud.user.displayName || '').split(' ')[0]); }
 }
 function onbName(prefill = ''){
-  window._onb = 'name'; window._onbAva = P.avatar; window._onbField = S.field;
+  window._onb = 'name'; window._onbAva = P.avatar; window._onbField = S.field; window._onbTrack = track();
   openModal({title:Cloud.user ? 'Hesabın bağlandı' : 'Seni tanıyalım', dismiss:false, body:(Cloud.user ? '<p class="mu sm" style="margin:0 0 8px">' + esc(Cloud.user.email || '') + ' ile giriş yaptın. Kayıtların otomatik kaydedilecek.</p>' : '') + '<div class="lbl">ADIN</div><input class="inp" id="onbName" maxlength="20" placeholder="Oyuncu adın" value="' + esc(prefill) + '">' +
     '<div class="lbl">AVATAR</div><div class="chips">' + AVATARS.map(a => '<button class="cp ' + (a === P.avatar ? 'on' : '') + '" style="font-size:22px;padding:6px 10px" data-act="onbAva" data-v="' + a + '">' + a + '</button>').join('') + '</div>' +
-    '<div class="lbl">ALANIN</div><div class="chips">' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (k === S.field ? 'on' : '') + '" data-act="onbField" data-v="' + k + '">' + f.n + '</button>').join('') + '</div>',
-    buttons:[{l:'Başla', c:'pr', f:() => { const n = $('#onbName').value.trim(); if (!n){ toast('Bir ad yaz', 'bad'); return false; } window._onb = null; P.name = n.slice(0, 20); P.avatar = window._onbAva; P.createdAt = Date.now(); S.field = window._onbField; Data.saveProfile(P); saveS(); fixLesson('m'); fixLesson('f'); rolledDay = null; render(); setTimeout(dailyRoll, 400); }}].concat(Cloud.user ? [] : [{l:'Geri', c:'gh', f:() => { onboarding(); return false; }}])});
+    '<div class="lbl">NE İÇİN ÇALIŞIYORSUN?</div><div class="chips">' + Object.entries(TRACKS).map(([k, x]) => '<button class="cp ' + (k === track() ? 'on' : '') + '" data-act="onbTrack" data-v="' + k + '">' + x.n + '</button>').join('') + '</div>' +
+    '<div id="onbFieldBox"' + (track() === 'yks' ? '' : ' hidden') + '><div class="lbl">ALANIN</div><div class="chips">' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (k === S.field ? 'on' : '') + '" data-act="onbField" data-v="' + k + '">' + f.n + '</button>').join('') + '</div></div>',
+    buttons:[{l:'Başla', c:'pr', f:() => { const n = $('#onbName').value.trim(); if (!n){ toast('Bir ad yaz', 'bad'); return false; } window._onb = null; P.name = n.slice(0, 20); P.avatar = window._onbAva; P.createdAt = Date.now(); S.field = window._onbField; applyTrack(window._onbTrack); Data.saveProfile(P); saveS(); fixLesson('m'); fixLesson('f'); rolledDay = null; render(); setTimeout(dailyRoll, 400); }}].concat(Cloud.user ? [] : [{l:'Geri', c:'gh', f:() => { onboarding(); return false; }}])});
 }
 function init(){
   if (bankCleanup() > 0) saveM();
@@ -2512,7 +2608,7 @@ const W_STAGES = [1, 7, 30];
 function wrongs(){ if (!Array.isArray(M.wrongs)) M.wrongs = []; return M.wrongs; }
 function dueWrongs(){ const t = Date.now(); return wrongs().filter(w => !w.solvedAt && !w.del && w.due <= t); }
 function activeWrongs(){ return wrongs().filter(w => !w.solvedAt && !w.del); }
-Object.assign(ui, {wTab:'review', wExam:'TYT', wLesson:null, wTopic:'', wNote:'', wFilter:'', wIdx:0});
+Object.assign(ui, {wTab:'review', wExam:trackExams()[0], wLesson:null, wTopic:'', wNote:'', wFilter:'', wIdx:0});
 let wPending = null;
 
 function vWrongs(){
@@ -2523,17 +2619,17 @@ function vWrongs(){
   if (ui.wTab === 'book') return head + tabs + wBookView(act);
   if (!due.length) return head + tabs + '<div class="empty">Bugün tekrar edilecek soru yok.' + (act.length ? ' Sıradaki tekrar ' + nextDueText(act) + '.' : ' İlk yanlışını eklemek için <b>Ekle</b> sekmesine geç.') + '</div>';
   const w = due[Math.min(ui.wIdx, due.length - 1)];
-  return head + tabs + '<section class="card wcard"><div class="row"><span class="pill">' + esc(w.exam + ' ' + w.lesson) + '</span><span class="mu xs" style="margin-left:auto">' + (w.stage + 1) + '. tekrar · ' + due.length + ' kaldı</span></div>' +
+  return head + tabs + '<section class="card wcard"><div class="row"><span class="pill">' + esc(lname(w.exam, w.lesson)) + '</span><span class="mu xs" style="margin-left:auto">' + (w.stage + 1) + '. tekrar · ' + due.length + ' kaldı</span></div>' +
     (w.topic ? '<div style="font-weight:800;margin-top:8px">' + esc(w.topic) + '</div>' : '') +
     '<img class="wimg" data-wimg="' + w.id + '" alt="Soru fotoğrafı">' + (w.note ? '<div class="note" style="margin-top:8px">' + esc(w.note) + '</div>' : '') +
     '<p class="mu sm">Soruyu kâğıda tekrar çöz. Sonra dürüstçe işaretle.</p><div class="g2"><button class="btn" data-act="wFail" data-v="' + w.id + '">Yine yapamadım</button><button class="btn pr" data-act="wPass" data-v="' + w.id + '">Çözdüm</button></div></section>';
 }
 function nextDueText(list){ const n = Math.min(...list.map(w => w.due)); const d = Math.round((sod(n) - sod(Date.now())) / DAY); return d <= 0 ? 'bugün' : d === 1 ? 'yarın' : d + ' gün sonra'; }
 function wAddView(){
-  const ls = allLessons(); if (!ls.find(l => l.exam === ui.wExam && l.name === ui.wLesson)){ const f = ls.find(l => l.exam === ui.wExam) || ls[0]; ui.wExam = f.exam; ui.wLesson = f.name; }
+  const ls = allLessons(); if (!ls.length) return '<section class="card">' + noLessonTxt + '</section>'; if (!ls.find(l => l.exam === ui.wExam && l.name === ui.wLesson)){ const f = ls.find(l => l.exam === ui.wExam) || ls[0]; ui.wExam = f.exam; ui.wLesson = f.name; }
   return '<section class="card"><label class="btn ' + (wPending ? '' : 'pr') + ' w" style="cursor:pointer">' + (wPending ? 'Fotoğrafı değiştir' : 'Fotoğraf çek ya da seç') + '<input type="file" accept="image/*" capture="environment" data-wfile="1" hidden></label>' +
     (wPending ? '<img class="wimg" src="' + wPending.url + '" alt="">' : '') +
-    '<div class="lbl">SINAV</div>' + seg('wExam', [['TYT', 'TYT'], ['AYT', 'AYT']], ui.wExam, 'big') +
+    (trackExams().length > 1 ? '<div class="lbl">SINAV</div>' + examSeg('w') : '') +
     '<div class="lbl">DERS</div>' + chipsSet('wLesson', lessonsFor(ui.wExam).map(l => [l.name, l.name]), ui.wLesson) +
     '<div class="lbl">KONU (isteğe bağlı)</div>' + topicInput('wTopic', ui.wExam, ui.wLesson) +
     '<div class="lbl">NOT (isteğe bağlı)</div><input class="inp" data-inp="ui" data-k="wNote" value="' + esc(ui.wNote) + '" maxlength="120" placeholder="Nerede takıldın? Örn: işaret hatası">' +
@@ -2541,7 +2637,7 @@ function wAddView(){
 }
 function wBookView(act){
   if (!act.length) return '<div class="empty">Defterin boş. Bir yanlış ekleyince burada görünür.</div>';
-  const groups = {}; act.forEach(w => { (groups[w.exam + ' ' + w.lesson] = groups[w.exam + ' ' + w.lesson] || []).push(w); });
+  const groups = {}; act.forEach(w => { (groups[lname(w.exam, w.lesson)] = groups[lname(w.exam, w.lesson)] || []).push(w); });
   return Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([k, list]) => '<section class="card"><div class="ch"><h3>' + esc(k) + '</h3><span class="mu xs">' + list.length + ' soru</span></div><div class="wgrid">' +
     list.sort((a, b) => a.due - b.due).map(w => '<div class="witem"><img data-wimg="' + w.id + '" alt=""><div class="xs"><b>' + esc(w.topic || 'Konusuz') + '</b><div class="mu">' + (w.stage + 1) + '/3 · ' + nextDueText([w]) + '</div></div><button class="lkb xs" data-act="wDel" data-v="' + w.id + '">Sil</button></div>').join('') + '</div></section>').join('');
 }
@@ -2607,7 +2703,7 @@ const TL = {
     const stream = c.captureStream(fps); const rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:4000000} : {}); const chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     const done = new Promise(r => { rec.onstop = r; });
-    const t0 = fr[0].t, total = fr[fr.length - 1].t - t0, label = (this.meta.exam + ' ' + this.meta.lesson).trim();
+    const t0 = fr[0].t, total = fr[fr.length - 1].t - t0, label = lname(this.meta.exam || '', this.meta.lesson || '').trim();
     try { await document.fonts.load('800 40px "Bricolage Grotesque"'); } catch (e) {}
     const draw = (bmp, el, end) => {
       g.drawImage(bmp, 0, 0, W, H);
@@ -2647,7 +2743,7 @@ function yearStats(y){
   const min = rs.reduce((x, r) => x + (r.sureDk || 0), 0);
   const days = [...new Set(rs.map(r => dk(r.ts)))].sort();
   let best = 0, run = 0, prev = null; days.forEach(d => { const t = new Date(d).getTime(); run = prev !== null && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
-  const byL = {}; rs.forEach(r => { if (r.mod === 'deneme') return; const k = r.sinav + ' ' + r.ders; byL[k] = (byL[k] || 0) + (r.sureDk || 0); });
+  const byL = {}; rs.forEach(r => { if (r.mod === 'deneme') return; const k = recName(r); byL[k] = (byL[k] || 0) + (r.sureDk || 0); });
   const lessons = Object.entries(byL).sort((p, q) => q[1] - p[1]);
   const hours = Array(24).fill(0); rs.forEach(r => { hours[new Date(r.startTs || r.ts).getHours()] += r.sureDk || 0; });
   const bh = hours.indexOf(Math.max(...hours));
@@ -2714,7 +2810,7 @@ function wrapCards(s){
       g.fillStyle = ink; g.font = F(800, 84); g.fillText('Bir de bunlar var', 90, 480);
       (rows.length ? rows : [[s.n, 'oturum tamamladın']]).forEach(([v, l], i) => { const y = 700 + i * 290; g.font = F(800, 170); g.fillStyle = i % 2 ? blue : ink; g.fillText(String(v), 90, y); g.fillStyle = mu; g.font = F(700, 52); g.fillText(l, 90, y + 80); }); },
     g => { paper(g, true); g.fillStyle = '#e8ebf1'; g.font = F(800, 90); g.fillText(P.name || 'Oyuncu', 90, 480, 900); g.fillStyle = '#9199aa'; g.font = F(600, 48); g.fillText('seviye ' + s.lv + ' · ' + s.y, 90, 560);
-      const grid = [[hrs + ' sa', 'toplam'], [s.days + '', 'aktif gün'], [s.best + ' gün', 'en uzun seri'], [top.length ? top[0][0].replace(/^(TYT|AYT) /, '') : '-', 'favori ders']];
+      const grid = [[hrs + ' sa', 'toplam'], [s.days + '', 'aktif gün'], [s.best + ' gün', 'en uzun seri'], [top.length ? top[0][0].replace(/^(TYT|AYT|LGS) /, '') : '-', 'favori ders']];
       grid.forEach(([v, l], i) => { const x = 90 + (i % 2) * 470, y = 800 + Math.floor(i / 2) * 330; g.strokeStyle = '#2b313d'; g.lineWidth = 4; g.strokeRect(x, y - 150, 430, 270); g.fillStyle = '#ffd83a'; g.font = F(800, v.length > 8 ? 60 : 90); g.fillText(v, x + 30, y, 380); g.fillStyle = '#9199aa'; g.font = F(600, 40); g.fillText(l, x + 30, y + 70); });
       g.fillStyle = '#8ea4ff'; g.font = F(700, 44); g.fillText('Sen de katıl:', 90, 1600); g.fillStyle = '#e8ebf1'; g.font = F(600, 36); wrapText(g, APP_URL.replace(/^https?:\/\//, ''), 90, 1660, 900, 44);
       note(g, 'seneye daha da iyisi', 90, 1820, '#ff8a80'); }
@@ -2885,7 +2981,7 @@ function vFriends(){
   h += Social.duelsIn.map(x => '<section class="card inv duelinv"><div class="row"><span class="av sm">' + esc(x.aa) + '</span><div style="flex:1"><b>' + esc(x.an) + ' düello istiyor</b><div class="mu xs">' + x.mins + ' dakika, uygulamadan çıkan kaybeder</div></div><button class="btn s gh" data-act="duelNo" data-v="' + x.id + '">Hayır</button><button class="btn s pr" data-act="duelYes" data-v="' + x.id + '">Kabul</button></div></section>').join('');
   if (Duel.d && Duel.d.status === 'pending' && Duel.d.a === me) h += '<section class="card inv"><div class="row"><div style="flex:1"><b>' + esc(Duel.d.bn) + ' bekleniyor</b><div class="mu xs">' + Duel.d.mins + ' dakikalık düello daveti gönderildi</div></div><button class="btn s gh" data-act="duelCancel">İptal</button></div></section>';
   if (Duel.d && Duel.d.status === 'go' && !SES && !(M.duels || {})[Duel.d.id] && !Duel.d['r' + Duel.side(Duel.d)]) h += '<section class="card inv duelinv"><div class="row"><div style="flex:1"><b>Düello hazır</b><div class="mu xs">' + Duel.d.mins + ' dakika</div></div><button class="btn s pr" data-act="duelGo">Başla</button></div></section>';
-  h += '<section class="card"><div class="ch"><h3>Şu an çalışanlar</h3><span class="mu xs">' + (live.length ? live.length + ' kişi' : '') + '</span></div>' + (live.length ? live.map(r => '<div class="liverow"><span class="av sm">' + esc(r.f.avatar) + '<i class="ldot' + (r.f.live.brk ? ' brk' : '') + '"></i></span><div style="flex:1"><b>' + esc(r.f.name) + '</b><div class="mu xs">' + esc(r.f.live.exam + ' ' + r.f.live.lesson) + (r.f.live.brk ? ' · molada' : '') + (r.f.live.duel ? ' · düelloda' : '') + '</div></div><span class="mu xs">' + fmtMin((Date.now() - r.f.live.since) / MIN) + '</span></div>').join('') : '<div class="mu sm">Şu an kimse çalışmıyor. İlk sen başla, arkadaşların seni burada görsün.</div>') + '</section>';
+  h += '<section class="card"><div class="ch"><h3>Şu an çalışanlar</h3><span class="mu xs">' + (live.length ? live.length + ' kişi' : '') + '</span></div>' + (live.length ? live.map(r => '<div class="liverow"><span class="av sm">' + esc(r.f.avatar) + '<i class="ldot' + (r.f.live.brk ? ' brk' : '') + '"></i></span><div style="flex:1"><b>' + esc(r.f.name) + '</b><div class="mu xs">' + esc(lname(r.f.live.exam || '', r.f.live.lesson || '')) + (r.f.live.brk ? ' · molada' : '') + (r.f.live.duel ? ' · düelloda' : '') + '</div></div><span class="mu xs">' + fmtMin((Date.now() - r.f.live.since) / MIN) + '</span></div>').join('') : '<div class="mu sm">Şu an kimse çalışmıyor. İlk sen başla, arkadaşların seni burada görsün.</div>') + '</section>';
   h += '<section class="card"><div class="ch"><h3>Haftalık lig</h3><span class="mu xs">pazartesi sıfırlanır</span></div>' + (rows.length < 2 ? '<div class="mu sm" style="margin-bottom:10px">Henüz arkadaşın yok. Kodunu paylaş ya da bir arkadaşının kodunu gir.</div>' : '') +
     rows.map((r, i) => '<div class="lgrow' + (r.you ? ' you' : '') + '"><span class="rk">' + (i + 1) + '</span><span class="av sm">' + esc(r.f.avatar) + (Social.isLive(r.f) || r.you && SES ? '<i class="ldot"></i>' : '') + '</span><div style="flex:1;min-width:0"><b>' + esc(r.f.name) + (r.you ? ' (sen)' : '') + '</b><div class="mu xs">' + (r.f.streak || 0) + ' gün seri · seviye ' + (r.f.lv || 1) + '</div></div><b class="num">' + fmtMin(Social.weekMin(r.f)) + '</b>' + (r.you ? '' : '<button class="btn s" data-act="duelAsk" data-v="' + r.u + '" title="Düello">Düello</button>') + '</div>').join('') +
     (pend.length ? '<div class="mu xs" style="margin-top:8px">Kabul bekleyen: ' + pend.length + ' kişi</div>' : '') + '</section>';
