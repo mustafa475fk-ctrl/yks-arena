@@ -1300,7 +1300,7 @@ const Cloud = {
   init(){
     if (!this.enabled()) return;
     this.loadSdk().then(() => {
-      firebase.auth().onAuthStateChanged(u => { this.user = u; this.state = u ? 'on' : 'off'; if (u) this.pull(); if (ui.view === 'me') render(); });
+      firebase.auth().onAuthStateChanged(u => { this.user = u; this.state = u ? 'on' : 'off'; if (u) this.pull(); else if (typeof onCloudReady === 'function') onCloudReady(); if (ui.view === 'me') render(); });
     }).catch(() => { this.state = 'offline'; });
   },
   async signIn(){
@@ -1308,11 +1308,12 @@ const Cloud = {
       await this.loadSdk();
       const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({prompt:'select_account'});
       await firebase.auth().signInWithPopup(pr);
-      toast('Google hesabına bağlandın. Verilerin artık otomatik kaydediliyor.', 'ok');
+      return true;
     } catch (e) {
-      if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')){ try { await firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider()); return; } catch (x) {} }
-      if (e && e.code === 'auth/popup-closed-by-user') return;
-      toast('Giriş yapılamadı: ' + ((e && e.message) || 'bağlantını kontrol et'), 'bad');
+      if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')){ try { Store.save('onbGoogle', 1); await firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider()); return 'redirect'; } catch (x) {} }
+      if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return false;
+      toast('Giriş yapılamadı: ' + (e && e.message && /network|offline|Bağlantı/i.test(e.message) ? 'internet bağlantını kontrol et' : ((e && e.code) || 'tekrar dene')), 'bad');
+      return false;
     }
   },
   async signOut(){ try { await firebase.auth().signOut(); toast('Çıkış yapıldı. Verilerin bu telefonda duruyor.', 'ok'); } catch (e) {} render(); },
@@ -1321,31 +1322,47 @@ const Cloud = {
   schedule(){ if (!this.user || this.pulling) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 4000); },
   async push(){
     if (!this.user) return;
-    try { this.state = 'saving'; await this.doc().set({data:JSON.stringify(this.snapshot()), email:this.user.email || '', updatedAt:Date.now()}); this.lastSync = Date.now(); Store.save('cloudLast', this.lastSync); this.state = 'on'; }
+    try { this.state = 'saving'; const t = Date.now(); await this.doc().set({data:JSON.stringify(this.snapshot()), email:this.user.email || '', updatedAt:t}); this.lastSync = t; Store.save('cloudLast', t); Store.save('cloudSeen', t); this.state = 'on'; }
     catch (e) { this.state = 'error'; }
   },
   async pull(){
-    if (!this.user) return; this.pulling = true;
+    if (!this.user || this.pulling) return; this.pulling = true;
+    let added = 0;
     try {
       const snap = await this.doc().get();
-      if (!snap.exists){ this.pulling = false; await this.push(); toast('İlk yedek Google hesabına kaydedildi.', 'ok'); return; }
-      const remote = JSON.parse(snap.data().data || '{}'); const changed = this.merge(remote);
-      this.pulling = false; await this.push();
-      if (changed){ toast('Google hesabındaki kayıtların bu telefona getirildi.', 'ok'); setTimeout(() => location.reload(), 900); }
+      if (snap.exists){
+        const doc = snap.data();
+        const seen = Store.get('cloudSeen', 0), firstTime = Store.get('cloudUid', '') !== this.user.uid;
+        // aynı bulut sürümünü bir kez birleştir: sonsuz "yüklendi" döngüsü olmasın
+        if (firstTime || (doc.updatedAt || 0) > seen) added = this.merge(JSON.parse(doc.data || '{}'), firstTime);
+      }
+      Store.save('cloudUid', this.user.uid);
+      this.pulling = false;
+      reloadState();
+      await this.push();
+      if (added > 0) toast('Google hesabından ' + added + ' çalışma kaydı getirildi.', 'ok');
     } catch (e) { this.pulling = false; this.state = 'error'; }
+    if (typeof onCloudReady === 'function') onCloudReady();
+    render();
   },
-  merge(remote){
-    if (!remote || !Array.isArray(remote.records)) return false;
+  merge(remote, firstTime){
+    if (!remote || !Array.isArray(remote.records)) return 0;
     const local = Data.listRecords(), ids = new Set(local.map(r => r.id)); const add = remote.records.filter(r => r && r.id && !ids.has(r.id));
-    let changed = false;
-    if (add.length){ Store.save('records', local.concat(add).sort((a, b) => a.ts - b.ts)); changed = true; }
+    if (add.length) Store.save('records', local.concat(add).sort((a, b) => a.ts - b.ts));
     const lm = Data.getMeta(), rm = remote.meta;
-    if (rm && (rm.xp || 0) > (lm.xp || 0)){ const m = mergeDef(DEF_META, rm); m.ach = Object.assign({}, rm.ach, lm.ach); m.topics = Object.assign({}, rm.topics, lm.topics); Store.save('meta', m); changed = true; }
-    else if (rm){ const m = lm; const a0 = Object.keys(m.ach).length, t0 = Object.keys(m.topics).length; m.ach = Object.assign({}, rm.ach, m.ach); m.topics = Object.assign({}, rm.topics, m.topics); if (Object.keys(m.ach).length !== a0 || Object.keys(m.topics).length !== t0){ Store.save('meta', m); changed = true; } }
-    if (!local.length && remote.profile && remote.profile.name){ Store.save('profile', remote.profile); if (remote.settings) Store.save('settings', remote.settings); changed = true; }
-    return changed;
+    if (rm){
+      const takeRemote = (rm.xp || 0) > (lm.xp || 0) && (firstTime || (remote.updatedAt || 0) > Store.get('cloudSeen', 0));
+      const base = takeRemote ? mergeDef(DEF_META, rm) : lm;
+      base.ach = Object.assign({}, rm.ach, lm.ach); base.topics = Object.assign({}, rm.topics, lm.topics);
+      if (lm.challenges || rm.challenges) base.challenges = Object.assign({}, rm.challenges, lm.challenges);
+      Store.save('meta', base);
+    }
+    const lp = Data.getProfile();
+    if (!lp.name && remote.profile && remote.profile.name){ Store.save('profile', Object.assign({}, lp, remote.profile)); if (remote.settings) Store.save('settings', remote.settings); }
+    return add.length;
   }
 };
+function reloadState(){ S = Data.getSettings(); P = Data.getProfile(); M = Data.getMeta(); R = Data.listRecords(); try { applyLook(); } catch (e) {} }
 { const _save = Store.save.bind(Store); Store.save = function(k, v){ const r = _save(k, v); if (['records', 'meta', 'settings', 'profile'].includes(k)) Cloud.schedule(); return r; }; }
 function cloudCard(){
   if (!Cloud.enabled()) return '';
@@ -2209,7 +2226,7 @@ function render(){ applyLook(); renderHUD(); const v = $('#view'); const key = u
 /* ---------- aksiyonlar ---------- */
 const A = {
   startChal:el => startChallenge(el.dataset.v),
-  gSignIn:() => Cloud.signIn(), gSignOut:() => Cloud.signOut(), gSync:async () => { await Cloud.push(); toast(Cloud.state === 'error' ? 'Kaydedilemedi, interneti kontrol et.' : 'Google hesabına kaydedildi.', Cloud.state === 'error' ? 'bad' : 'ok'); render(); },
+  gSignIn:async () => { if (await Cloud.signIn() === true) toast('Google hesabına bağlandın. Verilerin artık otomatik kaydediliyor.', 'ok'); }, gSignOut:() => Cloud.signOut(), gSync:async () => { await Cloud.push(); toast(Cloud.state === 'error' ? 'Kaydedilemedi, interneti kontrol et.' : 'Google hesabına kaydedildi.', Cloud.state === 'error' ? 'bad' : 'ok'); render(); },
   quickStart:() => { fixLesson('f'); if (S.qMode === 'free') startFocus({min:0, kalkan:false, topic:'', tech:null}); else { ui.fTopic = ''; startPomo(); } },
   qStart:() => { S.qMode = ui.qMode; saveS(); if (ui.qMode === 'free') startFocus({min:0}); else startPomo(); },
   subj:el => { ui.mapExam = el.dataset.e; ui.mapLesson = el.dataset.l; ui.mapTab = 'map'; go('map'); },
@@ -2363,17 +2380,41 @@ window.addEventListener('appinstalled', () => { window._installEvt = null; Store
 
 /* ---------- ilk açılış ---------- */
 function onboarding(){
-  window._onbAva = P.avatar; window._onbField = S.field;
-  openModal({title:'🎮 YKS Arena\'ya hoş geldin!', dismiss:false, body:'<p class="mu sm">Çalıştıkça XP kazan, seviye atla, efsanelerle yarış ve gerçek oyun süresi biriktir.</p><div class="lbl">ADIN</div><input class="inp" id="onbName" maxlength="20" placeholder="Oyuncu adın">' +
+  window._onb = 'start';
+  const g = Cloud.enabled();
+  openModal({title:'YKS Arena\'ya hoş geldin', dismiss:false,
+    body:'<p class="sm" style="margin:0 0 6px">Çalıştıkça XP kazan, seviye atla, serini koru.</p>' +
+      (g ? '<p class="mu sm" style="margin:0">Google ile girersen kayıtların hesabına kaydedilir; telefon değişse de kaybolmaz. Misafir olarak da başlayabilirsin, hesabını sonra Ben › Ayarlar\'dan bağlarsın.</p>' : ''),
+    buttons:(g ? [{l:gIcon() + ' Google ile giriş yap', c:'pr', f:() => { onbGoogle(); return false; }}] : []).concat([{l:'Misafir olarak devam et', c:g ? 'gh' : 'pr', f:() => { onbName(); return false; }}])});
+}
+async function onbGoogle(){
+  window._onb = 'google';
+  openModal({title:'Google\'a bağlanıyor…', dismiss:false, body:'<p class="mu sm">Açılan pencereden hesabını seç. Kayıtların varsa birazdan gelir.</p>', buttons:[{l:'Vazgeç', c:'gh', f:() => { onboarding(); return false; }}]});
+  const ok = await Cloud.signIn();
+  if (ok === false && window._onb === 'google'){ onboarding(); }
+  // başarılıysa onCloudReady devam ettirir
+}
+function onCloudReady(){
+  if (!window._onb && !Store.get('onbGoogle', 0)) return;
+  if (P.name){
+    Store.remove('onbGoogle');
+    if (window._onb){ window._onb = null; closeModal(); rolledDay = null; render(); toast('Tekrar hoş geldin, ' + P.name + '!', 'ok'); setTimeout(dailyRoll, 400); }
+    return;
+  }
+  if (Cloud.user && (window._onb === 'google' || Store.get('onbGoogle', 0))){ Store.remove('onbGoogle'); onbName((Cloud.user.displayName || '').split(' ')[0]); }
+}
+function onbName(prefill = ''){
+  window._onb = 'name'; window._onbAva = P.avatar; window._onbField = S.field;
+  openModal({title:Cloud.user ? 'Hesabın bağlandı' : 'Seni tanıyalım', dismiss:false, body:(Cloud.user ? '<p class="mu sm" style="margin:0 0 8px">' + esc(Cloud.user.email || '') + ' ile giriş yaptın. Kayıtların otomatik kaydedilecek.</p>' : '') + '<div class="lbl">ADIN</div><input class="inp" id="onbName" maxlength="20" placeholder="Oyuncu adın" value="' + esc(prefill) + '">' +
     '<div class="lbl">AVATAR</div><div class="chips">' + AVATARS.map(a => '<button class="cp ' + (a === P.avatar ? 'on' : '') + '" style="font-size:22px;padding:6px 10px" data-act="onbAva" data-v="' + a + '">' + a + '</button>').join('') + '</div>' +
     '<div class="lbl">ALANIN</div><div class="chips">' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (k === S.field ? 'on' : '') + '" data-act="onbField" data-v="' + k + '">' + f.n + '</button>').join('') + '</div>',
-    buttons:[{l:'🚀 Başla', c:'pr', f:() => { const n = $('#onbName').value.trim(); if (!n){ toast('Bir ad yaz', 'bad'); return false; } P.name = n.slice(0, 20); P.avatar = window._onbAva; P.createdAt = Date.now(); S.field = window._onbField; Data.saveProfile(P); saveS(); fixLesson('m'); fixLesson('f'); rolledDay = null; render(); setTimeout(dailyRoll, 400); }}]});
+    buttons:[{l:'Başla', c:'pr', f:() => { const n = $('#onbName').value.trim(); if (!n){ toast('Bir ad yaz', 'bad'); return false; } window._onb = null; P.name = n.slice(0, 20); P.avatar = window._onbAva; P.createdAt = Date.now(); S.field = window._onbField; Data.saveProfile(P); saveS(); fixLesson('m'); fixLesson('f'); rolledDay = null; render(); setTimeout(dailyRoll, 400); }}].concat(Cloud.user ? [] : [{l:'Geri', c:'gh', f:() => { onboarding(); return false; }}])});
 }
 function init(){
   if (bankCleanup() > 0) saveM();
   ensureLeague(); fixLesson('m'); fixLesson('f');
   render(); renderOverlays();
-  if (!P.name) onboarding(); else dailyRoll();
+  if (!P.name){ if (Store.get('onbGoogle', 0)){ window._onb = 'google'; openModal({title:'Google\'a bağlanıyor…', dismiss:false, body:'<p class="mu sm">Hesabın kontrol ediliyor…</p>', buttons:[{l:'Vazgeç', c:'gh', f:() => { Store.remove('onbGoogle'); onboarding(); return false; }}]}); } else onboarding(); } else dailyRoll();
   if (isIOS()) setTimeout(showInstallAsk, 2500);
   setInterval(tick, 250); Cloud.init();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
