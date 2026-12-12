@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YKS Arena">
+<title>YKS Arena</title>
+<meta name="claude:search" content="Oyunlaştırılmış YKS (TYT ve AYT) çalışma uygulaması. Soru maçı, odak turu, pomodoro ve deneme kaydı yapılır; XP, seviye, seri, can sistemi, oyun süresi bankası ve bot rakiplerle lig vardır. Koyu temalı, mobil öncelikli oyun HUD arayüzü.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0b0e14;--bg2:#10151f;--pn:#151b27;--pn2:#1c2433;--ln:#273249;--tx:#edf1f8;--mu:#8b97ad;--ac:#ff7a45;--ac2:#ff9d5c;--gd:#ffd166;--gr:#3ddc97;--bl:#5aa9ff;--rd:#ff5d6c;--vi:#a78bfa;--tl:#35d0ba;--r:18px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overscroll-behavior-y:none}
+body{min-height:100dvh;background:radial-gradient(900px 520px at 85% -8%,rgba(255,122,69,.13),transparent 60%),radial-gradient(800px 480px at -15% 105%,rgba(167,139,250,.12),transparent 55%),var(--bg);background-attachment:fixed;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.num,.time,b{font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* yapı */
+#app{max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+#hud{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:calc(8px + var(--st)) 12px 8px;background:linear-gradient(180deg,rgba(11,14,20,.97),rgba(11,14,20,.86));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+.hava{width:44px;height:44px;border-radius:14px;border:2px solid var(--ac);background:var(--pn2);font-size:24px;display:grid;place-items:center;cursor:pointer;flex:none;position:relative}
+.hava i{position:absolute;bottom:-7px;right:-7px;font-style:normal;font-size:11px;font-weight:800;background:var(--ac);color:#1a0c05;border-radius:8px;padding:1px 5px}
+.hmid{flex:1}
+.hname{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hchips{display:flex;gap:6px;flex:none}
+.chip{display:flex;align-items:center;gap:4px;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:5px 8px;font-size:13px;font-weight:700}
+.xpbar{height:10px;border-radius:6px;background:#0a0d13;border:1px solid var(--ln);overflow:hidden;margin-top:4px}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--gd));border-radius:6px;transition:width .6s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 12px rgba(255,170,80,.5)}
+.xpbar.sm{height:6px}
+#view{flex:1;padding:14px 14px calc(92px + var(--sb));display:flex;flex-direction:column;gap:12px}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;background:rgba(13,17,25,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--ln);padding:6px 4px calc(6px + var(--sb))}
+#nav .in{display:grid;grid-template-columns:repeat(6,1fr);width:100%;max-width:560px}
+#nav button{background:none;border:0;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--mu);font-weight:700;cursor:pointer;min-height:52px;border-radius:12px}
+#nav button span{font-size:21px;line-height:1;filter:grayscale(.6);transition:transform .2s}
+#nav button.on{color:var(--tx);background:var(--pn)}
+#nav button.on span{filter:none;transform:translateY(-2px) scale(1.12)}
+
+/* bileşenler */
+.card{background:linear-gradient(180deg,var(--pn),#121824);border:1px solid var(--ln);border-radius:var(--r);padding:14px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:800;letter-spacing:.2px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ch h3{margin:0}
+.mu{color:var(--mu)}.sm{font-size:13px}.xs{font-size:12px}
+.row{display:flex;align-items:center;gap:10px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn{appearance:none;border:0;border-radius:16px;padding:14px 16px;min-height:52px;font-weight:800;font-size:16px;cursor:pointer;background:var(--pn2);color:var(--tx);border:1px solid var(--ln);display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .1s,filter .2s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pr{background:linear-gradient(180deg,var(--ac2),var(--ac));color:#1d0c03;border:0;box-shadow:0 6px 20px rgba(255,122,69,.3)}
+.btn.gr{background:linear-gradient(180deg,#5ae8ac,var(--gr));color:#04170e;border:0}
+.btn.bl{background:linear-gradient(180deg,#7dbbff,var(--bl));color:#04121f;border:0}
+.btn.dg{background:rgba(255,93,108,.14);color:#ff9aa4;border:1px solid rgba(255,93,108,.4)}
+.btn.gh{background:transparent}
+.btn.s{min-height:44px;padding:10px 14px;font-size:14px;border-radius:13px}
+.btn.w{width:100%}
+.mega{width:100%;min-height:76px;font-size:22px;letter-spacing:.5px;border-radius:22px;animation:glow 2.6s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 6px 22px rgba(255,122,69,.28)}50%{box-shadow:0 8px 34px rgba(255,122,69,.55)}}
+.seg{display:flex;background:#0d121b;border:1px solid var(--ln);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;padding:10px 6px;border-radius:10px;font-weight:800;font-size:14px;color:var(--mu);cursor:pointer;min-height:44px}
+.seg button.on{background:var(--pn2);color:var(--tx);box-shadow:inset 0 0 0 1px var(--ln)}
+.seg.big button{font-size:17px;min-height:50px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.cp{border:1px solid var(--ln);background:var(--pn2);border-radius:12px;padding:9px 13px;font-weight:700;font-size:14px;cursor:pointer;min-height:44px}
+.cp.on{background:rgba(255,122,69,.16);border-color:var(--ac);color:#ffd2bd}
+.lbl{font-size:12px;font-weight:800;color:var(--mu);margin:14px 0 8px;letter-spacing:.3px}
+.lbl:first-child{margin-top:0}
+.inp{width:100%;background:#0d121b;border:1px solid var(--ln);border-radius:12px;padding:12px;font-size:16px;min-height:48px;outline:none}
+.inp:focus,.btn:focus-visible,.cp:focus-visible,.seg button:focus-visible{outline:2px solid var(--bl);outline-offset:2px}
+textarea.inp{min-height:160px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.stp{display:flex;align-items:center;gap:8px}
+.stp button{width:52px;height:52px;border-radius:14px;border:1px solid var(--ln);background:var(--pn2);font-size:24px;font-weight:800;cursor:pointer;flex:none}
+.stp .v{flex:1;text-align:center;font-size:28px;font-weight:900}
+.stp input.v{background:#0d121b;border:1px solid var(--ln);border-radius:14px;height:52px;width:100%;outline:none}
+.hint{margin-top:12px;font-size:13px;color:var(--mu);background:#0d121b;border-radius:10px;padding:8px 10px}
+.empty{color:var(--mu);font-size:14px;text-align:center;padding:16px 8px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--pn2);border:1px solid var(--ln)}
+.tag{font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(90,169,255,.15);color:#a9d0ff}
+.list{display:flex;flex-direction:column;gap:8px}
+.li{display:flex;align-items:center;gap:10px;background:#0f141e;border:1px solid var(--ln);border-radius:14px;padding:10px 12px}
+.li .ic{font-size:22px;width:30px;text-align:center;flex:none}
+.li .t{flex:1}
+.bar{height:8px;border-radius:5px;background:#0a0d13;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--gr);border-radius:5px;transition:width .5s}
+.ok{color:var(--gr)}.bad{color:var(--rd)}.gold{color:var(--gd)}
+a{color:var(--bl)}
+details summary{cursor:pointer}
+.sw{position:relative;width:54px;height:32px;border-radius:20px;background:#0d121b;border:1px solid var(--ln);cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--mu);transition:all .2s}
+.sw.on{background:rgba(61,220,151,.25);border-color:var(--gr)}
+.sw.on::after{left:25px;background:var(--gr)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #1d2535}
+.set:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<style>
+/* ana sayfa */
+.hero{display:flex;gap:14px;align-items:center;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,209,102,.18),transparent 70%)}
+.lvb{width:68px;height:68px;flex:none;border-radius:20px;display:grid;place-items:center;font-size:30px;font-weight:900;background:linear-gradient(145deg,#ffb36b,var(--ac));color:#1d0c03;box-shadow:0 0 0 3px rgba(255,122,69,.25),0 8px 24px rgba(255,122,69,.35);transform:rotate(-4deg)}
+.eb{font-size:11px;font-weight:900;color:var(--ac2);letter-spacing:1.5px}
+.ttl{font-size:23px;font-weight:900;line-height:1.1}
+.sc .big{font-size:26px;font-weight:900;line-height:1.1}
+.sc .l{font-size:12px;color:var(--mu);font-weight:700}
+.sc .s{font-size:12px;color:var(--mu);margin-top:6px}
+.hearts{font-size:18px;letter-spacing:2px}
+.flame{display:inline-block;animation:flick 1.4s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes flick{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.12) rotate(3deg)}}
+.coach{display:flex;gap:12px;align-items:flex-start;border-color:rgba(255,122,69,.45);background:linear-gradient(135deg,rgba(255,122,69,.14),rgba(21,27,39,1) 60%)}
+.coach .f{font-size:30px;flex:none}
+.coach q{font-weight:800;font-size:16px;quotes:none;display:block}
+.golden{border-color:rgba(255,209,102,.5);background:linear-gradient(135deg,rgba(255,209,102,.16),var(--pn) 60%)}
+.combo{text-align:center;font-weight:900;border-color:rgba(90,169,255,.5);background:linear-gradient(135deg,rgba(90,169,255,.16),var(--pn) 60%)}
+.race .rr{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 0}
+.race .rr .nm{font-size:13px;font-weight:800;display:flex;gap:6px;align-items:center}
+.race .rr .bx{height:9px;background:#0a0d13;border-radius:5px;overflow:hidden;margin-top:4px}
+.race .rr .bx i{display:block;height:100%;border-radius:5px}
+.race .rr.me .nm{color:var(--ac2)}
+.race .rk{font-weight:900;color:var(--mu);text-align:center}
+.boss{border-color:rgba(255,93,108,.5);background:linear-gradient(135deg,rgba(255,93,108,.16),var(--pn) 60%)}
+.hp{height:16px;border-radius:8px;background:#2a0f14;overflow:hidden;border:1px solid rgba(255,93,108,.5)}
+.hp i{display:block;height:100%;background:linear-gradient(90deg,#ff3d55,#ff8a5c);transition:width .8s}
+</style>
+<div id="app">
+ <header id="hud"></header>
+ <main id="view"></main>
+</div>
+<nav id="nav"><div class="in">
+ <button data-act="go" data-v="home" id="n-home"><span>🏠</span>Ana Sayfa</button>
+ <button data-act="go" data-v="match" id="n-match"><span>⚔️</span>Maç</button>
+ <button data-act="go" data-v="focus" id="n-focus"><span>🎯</span>Odak</button>
+ <button data-act="go" data-v="league" id="n-league"><span>🏆</span>Lig</button>
+ <button data-act="go" data-v="academy" id="n-academy"><span>🎓</span>Akademi</button>
+ <button data-act="go" data-v="me" id="n-me"><span>👤</span>Ben</button>
+</div></nav>
+
+<style>
+/* arena / overlay */
+.ov{position:fixed;inset:0;z-index:50;background:radial-gradient(700px 500px at 50% 0%,rgba(255,122,69,.12),transparent 70%),var(--bg);overflow-y:auto;padding:calc(16px + var(--st)) 16px calc(24px + var(--sb))}
+.ov .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px;min-height:100%}
+.atop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atop .t{font-weight:900;font-size:17px}
+.ring{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:6px auto}
+.ring svg{width:100%;height:100%;display:block}
+.ring .bg{fill:none;stroke:#1a2130;stroke-width:16}
+.ring .fg{fill:none;stroke-width:16;stroke-linecap:round;transition:stroke-dashoffset .3s linear;filter:drop-shadow(0 0 8px rgba(255,122,69,.45))}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.time{font-size:clamp(50px,16vw,72px);font-weight:900;letter-spacing:-2px;line-height:1}
+.ring .sub{font-size:13px;color:var(--mu);font-weight:700;margin-top:6px}
+.pace{text-align:center;font-weight:800;color:var(--mu)}
+.pace b{color:var(--tx)}
+.steps{margin:0;padding-left:20px;font-size:14px;color:#cfd6e4}
+.steps li{margin:3px 0}
+.ent{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;margin:8px 0}
+.ent .n{font-weight:900}
+.netbig{text-align:center;font-size:20px;font-weight:800}
+.netbig b{font-size:44px;font-weight:900;display:block;line-height:1.05}
+.warn{background:rgba(255,93,108,.12);border:1px solid rgba(255,93,108,.4);color:#ffb3ba;border-radius:12px;padding:10px;font-size:14px;font-weight:700}
+.xpl{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;border-bottom:1px dashed #263048}
+.xpl:last-child{border:0}
+.xpt{display:flex;justify-content:space-between;font-weight:900;font-size:20px;margin-top:6px}
+.bigmsg{font-size:28px;font-weight:900;text-align:center}
+.paused{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.den{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px 56px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #1d2535;font-size:14px}
+.den input{width:100%;height:44px;text-align:center;background:#0d121b;border:1px solid var(--ln);border-radius:10px;font-size:16px;font-weight:800;outline:none}
+.den .nt{text-align:right;font-weight:900}
+.den.h{font-size:11px;color:var(--mu);font-weight:800;border:0;padding-bottom:0}
+/* modal, toast, efekt */
+#modal{position:fixed;inset:0;z-index:100}#modal:empty{display:none}
+.mbg{position:absolute;inset:0;background:rgba(3,5,9,.72);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + var(--sb))}
+.mdl{width:100%;max-width:520px;max-height:88dvh;overflow-y:auto;background:var(--pn);border:1px solid var(--ln);border-radius:24px;padding:18px;animation:up .28s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.mdl h2{margin:0 0 8px;font-size:21px;font-weight:900}
+.mbtns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#toasts{position:fixed;top:calc(70px + var(--st));left:0;right:0;z-index:120;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 12px}
+.toast{max-width:480px;background:#1d2738;border:1px solid var(--ln);border-radius:14px;padding:10px 14px;font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:tin .3s ease,tout .4s ease 2.8s forwards}
+.toast.gold{border-color:var(--gd);color:#ffe7a8}.toast.bad{border-color:var(--rd);color:#ffb3ba}.toast.ok{border-color:var(--gr);color:#aef3d2}
+@keyframes tin{from{transform:translateY(-14px);opacity:0}}
+@keyframes tout{to{transform:translateY(-14px);opacity:0}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:110;overflow:hidden}
+.fxp{position:absolute;left:50%;top:45%;font-size:44px;font-weight:900;color:var(--gd);text-shadow:0 0 18px rgba(255,209,102,.7);animation:fup 1.8s ease-out forwards;white-space:nowrap}
+@keyframes fup{0%{transform:translate(-50%,0) scale(.6);opacity:0}15%{transform:translate(-50%,-14px) scale(1.15);opacity:1}100%{transform:translate(-50%,-170px) scale(1);opacity:0}}
+.rec{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:46px;font-weight:900;white-space:nowrap;background:linear-gradient(90deg,var(--gd),var(--ac),var(--gd));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:recin 2.6s ease forwards,shine 1s linear infinite}
+@keyframes recin{0%{transform:translate(-50%,-50%) scale(.2) rotate(-12deg);opacity:0}20%{transform:translate(-50%,-50%) scale(1.25) rotate(3deg);opacity:1}35%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-80%)}}
+@keyframes shine{to{background-position:-200% 0}}
+.cf{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--rt))}}
+.shake{animation:shk .45s}
+@keyframes shk{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.pop{animation:pop .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+/* rozet, lig, akademi, istatistik */
+.bdg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bd{background:#0f141e;border:1px solid var(--ln);border-radius:16px;padding:12px 6px;text-align:center;cursor:pointer}
+.bd .e{font-size:32px;line-height:1.1}
+.bd .n{font-size:12px;font-weight:800;margin-top:6px}
+.bd.lk{opacity:.42}.bd.lk .e{filter:grayscale(1)}
+.bd.on{border-color:rgba(255,209,102,.5);box-shadow:inset 0 0 22px rgba(255,209,102,.08)}
+.tier{display:flex;align-items:center;gap:14px}
+.tier .e{font-size:46px}
+.lg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
+.lg div{text-align:center;font-size:11px;font-weight:800;padding:6px 2px;border-radius:10px;background:#0f141e;border:1px solid var(--ln);color:var(--mu)}
+.lg div.on{color:var(--tx);border-color:var(--ac)}
+.leg{display:flex;gap:12px;align-items:flex-start}
+.leg .av{font-size:30px;width:52px;height:52px;border-radius:16px;background:var(--pn2);display:grid;place-items:center;flex:none;border:1px solid var(--ln)}
+.tk .tn{font-weight:900;font-size:16px}
+.tk .ts{font-size:13px;color:var(--mu)}
+.st4 .v{font-size:22px;font-weight:900}
+.st4 .k{font-size:12px;color:var(--mu);font-weight:700}
+.st4>div{background:#0f141e;border:1px solid var(--ln);border-radius:14px;padding:10px 12px}
+.hbars{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;align-items:end;height:120px}
+.hbars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;font-size:10px;color:var(--mu);font-weight:700}
+.hbars i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:#2a3550;min-height:3px}
+.hbars .best i{background:linear-gradient(180deg,var(--gd),var(--ac))}
+svg text{font-family:system-ui,sans-serif}
+</style>
+<div id="ovArena" class="ov hidden"></div>
+<div id="ovBreak" class="ov hidden"></div>
+<div id="ovPlay" class="ov hidden"></div>
+<div id="modal"></div>
+<div id="fx"></div>
+<div id="toasts"></div>
+<script>
+{
+'use strict';
+/* =========================================================
+   YKS ARENA — çekirdek: sabitler, veri katmanı, oyun kuralları
+   ========================================================= */
+const VER = '1.0.1';
+const MIN = 60000, DAY = 86400000, WEEK = 7 * DAY;
+
+const EXAMS = {
+  TYT: [
+    {id:'tur',name:'Türkçe',max:40},{id:'mat',name:'Matematik',max:30},{id:'geo',name:'Geometri',max:10},
+    {id:'fiz',name:'Fizik',max:7},{id:'kim',name:'Kimya',max:7},{id:'bio',name:'Biyoloji',max:6},
+    {id:'tar',name:'Tarih',max:5},{id:'cog',name:'Coğrafya',max:5},{id:'fel',name:'Felsefe',max:5},{id:'din',name:'Din Kültürü',max:5}
+  ],
+  AYT: [
+    {id:'mat',name:'Matematik',max:30},{id:'geo',name:'Geometri',max:10},{id:'fiz',name:'Fizik',max:14},
+    {id:'kim',name:'Kimya',max:13},{id:'bio',name:'Biyoloji',max:13},{id:'edb',name:'Edebiyat',max:24},
+    {id:'tar1',name:'Tarih-1',max:10},{id:'cog1',name:'Coğrafya-1',max:6},{id:'tar2',name:'Tarih-2',max:11},
+    {id:'cog2',name:'Coğrafya-2',max:11},{id:'felg',name:'Felsefe Grubu',max:12}
+  ]
+};
+const FIELDS = {
+  SAY:{n:'Sayısal',ayt:['mat','geo','fiz','kim','bio']},
+  EA:{n:'Eşit Ağırlık',ayt:['mat','geo','edb','tar1','cog1']},
+  SOZ:{n:'Sözel',ayt:['edb','tar1','cog1','tar2','cog2','felg']},
+  DIL:{n:'Dil',ayt:[]}
+};
+const AVATARS = ['🦊','🐺','🐉','🦁','🐼','🦉','🤖','👾','🧠','⚡','🐱','🦅','🐯','🚀','🎧','🔥'];
+const TITLES = [[1,'Çaylak'],[3,'Soru Avcısı'],[5,'Net Makinesi'],[8,'Konu Fatihi'],[12,'Deneme Canavarı'],[16,'Sıralama Avcısı'],[20,'YKS Boss'],[30,'Efsane']];
+
+/* ---------- yardımcılar ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r1 = v => Math.round(v * 10) / 10;
+const r2 = v => Math.round(v * 100) / 100;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const int = v => { const n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; };
+function dk(ts){ const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseDay(k){ const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(k, n){ const d = parseDay(k); d.setDate(d.getDate() + n); return dk(d.getTime()); }
+function sod(ts){ const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function sow(ts){ const d = new Date(sod(ts)); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
+function wkey(ts){ return dk(sow(ts)); }
+function stamp(ts){ const d = new Date(ts); return dk(ts) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function fmtClock(ms, ceil){ ms = Math.max(0, ms); const s = ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + pad(m) + ':' + pad(x) : pad(m) + ':' + pad(x); }
+function fmtMin(min){ min = Math.max(0, Math.floor(min)); if (min < 60) return min + ' dk'; return Math.floor(min / 60) + ' sa' + (min % 60 ? ' ' + (min % 60) + ' dk' : ''); }
+function shortDate(ts){ const d = new Date(ts); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1); }
+function hashStr(s){ let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++){ h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return h >>> 0; }
+function rngFrom(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pickR = (rnd, a) => a[Math.floor(rnd() * a.length)];
+
+/* ---------- veri katmanı (ileride sunucuya taşınabilir) ---------- */
+const Store = {
+  P: 'yksarena.v1.',
+  save(k, v){ try { localStorage.setItem(this.P + k, JSON.stringify(v)); return true; } catch (e) { toast('Kayıt yapılamadı: depolama dolu ya da kapalı olabilir', 'bad'); return false; } },
+  get(k, d){ try { const v = localStorage.getItem(this.P + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  remove(k){ try { localStorage.removeItem(this.P + k); } catch (e) {} },
+  keys(){ const o = []; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k.startsWith(this.P)) o.push(k.slice(this.P.length)); } } catch (e) {} return o; }
+};
+const DEF_SETTINGS = {field:'SAY',ratio:20,sound:true,vibrate:true,matchQ:15,matchMin:20,breakMin:5,pomoWork:25,pomoShort:5,pomoLong:15,pomoRounds:4,tone:'sert',difficulty:'normal',notify:false};
+const DEF_PROFILE = {name:'',avatar:'🦊',createdAt:0};
+const DEF_META = {xp:0,ach:{},quests:null,combo:{count:0,lastEnd:0},bests:{},bank:{grants:[]},
+  cnt:{questsDone:0,records:0,comboMax:1,played:0,expired:0,bossWins:0,pledgesKept:0,reviewsDone:0,techs:{}},
+  hearts:3,streak:{count:0,best:0},lastEval:null,pledge:null,league:null,reviews:[],events:[]};
+
+function mergeDef(def, v){
+  const o = JSON.parse(JSON.stringify(def));
+  if (!v || typeof v !== 'object') return o;
+  for (const k in v){
+    if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && v[k] && typeof v[k] === 'object' && !Array.isArray(v[k])) o[k] = Object.assign(o[k], v[k]);
+    else o[k] = v[k];
+  }
+  return o;
+}
+const Data = {
+  getProfile(){ return Object.assign({}, DEF_PROFILE, Store.get('profile', {})); },
+  saveProfile(p){ Store.save('profile', p); },
+  getSettings(){ return Object.assign({}, DEF_SETTINGS, Store.get('settings', {})); },
+  saveSettings(s){ Store.save('settings', s); },
+  getMeta(){ return mergeDef(DEF_META, Store.get('meta', {})); },
+  saveMeta(m){ Store.save('meta', m); },
+  listRecords(filter){ const l = Store.get('records', []); return filter ? l.filter(filter) : l; },
+  addRecord(r){ const l = Store.get('records', []); l.push(r); Store.save('records', l); return r; },
+  getRecord(id){ return this.listRecords().find(r => r.id === id) || null; },
+  getActive(k){ return Store.get(k, null); },
+  saveActive(k, v){ v ? Store.save(k, v) : Store.remove(k); },
+  exportAll(){ return {app:'YKS Arena',version:VER,exportedAt:stamp(Date.now()),profile:this.getProfile(),settings:this.getSettings(),meta:this.getMeta(),records:this.listRecords()}; },
+  importAll(o){
+    if (!o || typeof o !== 'object' || !Array.isArray(o.records)) throw new Error('Geçersiz yedek: "records" listesi yok.');
+    const recs = o.records.filter(r => r && typeof r.ts === 'number' && ['mac','odak','pomodoro','deneme'].includes(r.mod));
+    Store.save('records', recs);
+    if (o.profile) Store.save('profile', o.profile);
+    if (o.settings) Store.save('settings', o.settings);
+    if (o.meta) Store.save('meta', o.meta);
+    ['session','brk','play'].forEach(k => Store.remove(k));
+    return {ok:recs.length, skipped:o.records.length - recs.length};
+  },
+  resetAll(){ Store.keys().forEach(k => Store.remove(k)); }
+};
+
+/* bellek durumu */
+let S = Data.getSettings(), P = Data.getProfile(), M = Data.getMeta(), R = Data.listRecords();
+let SES = Data.getActive('session'), BRK = Data.getActive('brk'), PLY = Data.getActive('play');
+const saveM = () => Data.saveMeta(M);
+const saveS = () => Data.saveSettings(S);
+
+/* ---------- dersler ---------- */
+function lessonsFor(exam){ if (exam === 'TYT') return EXAMS.TYT; const a = FIELDS[S.field].ayt; return EXAMS.AYT.filter(l => a.includes(l.id)); }
+function allLessons(){ return [...EXAMS.TYT.map(l => ({exam:'TYT', ...l})), ...lessonsFor('AYT').map(l => ({exam:'AYT', ...l}))]; }
+const lname = (exam, name) => exam + ' ' + name;
+
+/* ---------- seviye ---------- */
+const needFor = n => Math.round(100 * Math.pow(1.18, n - 1) / 10) * 10;
+function levelInfo(xp){ let lv = 1, rest = xp; while (rest >= needFor(lv) && lv < 300){ rest -= needFor(lv); lv++; } let title = TITLES[0][1]; for (const [l, t] of TITLES) if (lv >= l) title = t; return {lv, cur:rest, need:needFor(lv), title, floor:xp - rest}; }
+
+/* ---------- kayıt yardımcıları ---------- */
+const valid = r => !r.supheli;
+const studyRecs = () => R.filter(valid);
+function dayRecs(k){ return R.filter(r => valid(r) && dk(r.ts) === k); }
+function dayMin(k){ return dayRecs(k).reduce((a, r) => a + (r.sureDk || 0), 0); }
+function dayQualified(k){ const rs = dayRecs(k); if (rs.some(r => r.mod === 'mac' || r.mod === 'deneme')) return true; return rs.filter(r => r.mod === 'odak' || r.mod === 'pomodoro').reduce((a, r) => a + r.sureDk, 0) >= 20; }
+const todayKey = () => dk(Date.now());
+const todayMin = () => dayMin(todayKey());
+function solved(r){ return (r.dogru || 0) + (r.yanlis || 0); }
+/* ders bazlı girişler (maç + deneme detayı) */
+function lessonEntries(exam, name){
+  const o = [];
+  for (const r of studyRecs()){
+    if (r.mod === 'mac' && r.sinav === exam && r.ders === name && r.soru > 0) o.push({ts:r.ts, net:r.net, soru:r.soru});
+    if (r.mod === 'deneme' && r.sinav === exam && Array.isArray(r.detay)) for (const d of r.detay) if (d.ders === name && (d.dogru + d.yanlis) > 0) o.push({ts:r.ts, net:d.net, soru:d.soru});
+  }
+  return o.sort((a, b) => a.ts - b.ts);
+}
+
+/* ---------- oyun süresi bankası ---------- */
+function bankCleanup(){ const now = Date.now(); let ex = 0; M.bank.grants = M.bank.grants.filter(g => { if (g.min <= 0.001) return false; if (now - g.ts > WEEK){ ex += g.min; return false; } return true; }); if (ex > 0) M.cnt.expired += ex; return ex; }
+function bankAvail(){ const now = Date.now(); return M.bank.grants.reduce((a, g) => a + (now - g.ts <= WEEK ? g.min : 0), 0); }
+function bankEarn(min){ if (min > 0) M.bank.grants.push({ts:Date.now(), min:r2(min)}); }
+function bankSpend(min){ M.bank.grants.sort((a, b) => a.ts - b.ts); for (const g of M.bank.grants){ if (min <= 0) break; const t = Math.min(g.min, min); g.min = r2(g.min - t); min -= t; } bankCleanup(); }
+function bankNextExpiry(){ const now = Date.now(); const g = M.bank.grants.filter(x => x.min > 0.5 && now - x.ts <= WEEK).sort((a, b) => a.ts - b.ts)[0]; return g ? {min:g.min, at:g.ts + WEEK} : null; }
+function pledgeToday(){ return M.pledge && M.pledge.day === todayKey() ? M.pledge : null; }
+function bankLock(){ const pl = pledgeToday(); const need = pl ? pl.min : 20; const have = todayMin(); return {locked: have < need, need, have, pledge:!!pl}; }
+
+/* ---------- günlük değerlendirme: seri + can ---------- */
+function curStreak(){ return M.streak.count + (dayQualified(todayKey()) ? 1 : 0); }
+function evalDays(){
+  const today = todayKey();
+  if (!M.lastEval){ M.lastEval = addDays(today, -1); return []; }
+  const ev = []; let d = addDays(M.lastEval, 1), g = 0;
+  while (d < today && g++ < 90){
+    const q = dayQualified(d);
+    const pl = M.pledge && M.pledge.day === d ? M.pledge : null;
+    if (q){
+      M.streak.count++; M.streak.best = Math.max(M.streak.best, M.streak.count);
+      if (pl && pl.kept && M.hearts < 3){ M.hearts++; ev.push({t:'heartUp', d}); }
+    } else {
+      M.hearts--; ev.push({t:'heartDown', d});
+      if (M.hearts <= 0){
+        const loss = applyGameOver(); ev.push({t:'gameover', d, loss});
+        M.hearts = 3; M.streak.count = 0;
+      }
+    }
+    d = addDays(d, 1);
+  }
+  M.lastEval = addDays(today, -1);
+  return ev;
+}
+function applyGameOver(){
+  const li = levelInfo(M.xp);
+  if (S.difficulty === 'hardcore'){ const loss = Math.min(M.xp, 300); M.xp -= loss; const b = bankAvail(); M.bank.grants = []; return {xp:loss, bank:b}; }
+  const loss = Math.min(100, M.xp - li.floor); M.xp -= loss; return {xp:loss, bank:0};
+}
+
+/* ---------- altın saat ---------- */
+function goldenHour(k){ return 10 + Math.floor(rngFrom(hashStr('gold' + k))() * 12); }
+const isGolden = ts => new Date(ts).getHours() === goldenHour(dk(ts));
+
+/* ---------- günlük görevler ---------- */
+function genQuests(day){
+  const rnd = rngFrom(hashStr(day + S.field)); const ls = allLessons();
+  const makers = [
+    () => { const l = pickR(rnd, ls); const n = pickR(rnd, [1, 2, 2]); return {type:'matchLesson', exam:l.exam, lesson:l.name, n, xp:30 + 20 * n, text:n + ' ' + lname(l.exam, l.name) + ' maçı yap'}; },
+    () => { const n = pickR(rnd, [30, 45, 60]); return {type:'focusMin', n, xp:n + 20, text:n + ' dk odak ya da pomodoro yap'}; },
+    () => { const l = pickR(rnd, ls.filter(x => x.max >= 10)); const n = l.max >= 24 ? 15 : l.max >= 12 ? 8 : 5; return {type:'netLesson', exam:l.exam, lesson:l.name, n, xp:60, text:lname(l.exam, l.name) + ' dersinde toplam ' + n + ' net yap'}; },
+    () => { const n = pickR(rnd, [40, 60, 80]); return {type:'questions', n, xp:Math.round(n * .8), text:n + ' soru çöz'}; },
+    () => { const n = pickR(rnd, [2, 3]); return {type:'matches', n, xp:25 * n, text:n + ' soru maçı yap'}; },
+    () => ({type:'pomos', n:pickR(rnd, [2, 3, 4]), xp:0, text:''}),
+    () => ({type:'longFocus', n:1, xp:60, text:'Kesintisiz 25+ dk odak turu yap'})
+  ];
+  const idx = makers.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  return idx.slice(0, 3).map((i, k) => { const q = makers[i](); if (q.type === 'pomos'){ q.xp = 20 * q.n; q.text = q.n + ' pomodoro 🍅 tamamla'; } return {...q, id:day + '-' + k, done:false}; });
+}
+function getQuests(){ const d = todayKey(); if (!M.quests || M.quests.day !== d){ M.quests = {day:d, list:genQuests(d)}; saveM(); } return M.quests.list; }
+function questProgress(q){
+  const rs = dayRecs(todayKey());
+  switch (q.type){
+    case 'matchLesson': return rs.filter(r => r.mod === 'mac' && r.sinav === q.exam && r.ders === q.lesson).length;
+    case 'focusMin': return Math.floor(rs.filter(r => r.mod === 'odak' || r.mod === 'pomodoro').reduce((a, r) => a + r.sureDk, 0));
+    case 'netLesson': { let n = 0; for (const r of rs){ if (r.mod === 'mac' && r.sinav === q.exam && r.ders === q.lesson) n += r.net; if (r.mod === 'deneme' && r.sinav === q.exam && r.detay) for (const d of r.detay) if (d.ders === q.lesson) n += d.net; } return r1(n); }
+    case 'questions': return rs.filter(r => r.mod === 'mac' || r.mod === 'deneme').reduce((a, r) => a + solved(r), 0);
+    case 'matches': return rs.filter(r => r.mod === 'mac').length;
+    case 'pomos': return rs.filter(r => r.mod === 'pomodoro' && r.tam).length;
+    case 'longFocus': return rs.filter(r => r.mod === 'odak' && r.kesintisiz && r.sureDk >= 25).length;
+  }
+  return 0;
+}
+function checkQuests(){ const out = []; for (const q of getQuests()){ if (!q.done && questProgress(q) >= q.n){ q.done = true; M.xp += q.xp; M.cnt.questsDone++; out.push(q); } } return out; }
+
+/* ---------- başarımlar ---------- */
+const ACH = [
+  {id:'first_match',e:'⚔️',n:'İlk Kan',d:'İlk soru maçını tamamla',t:c => c.matches >= 1},
+  {id:'first_focus',e:'🎯',n:'Odaklan',d:'İlk odak turunu tamamla',t:c => c.focus >= 1},
+  {id:'first_pomo',e:'🍅',n:'İlk Domates',d:'İlk tam pomodoroyu bitir',t:c => c.pomos >= 1},
+  {id:'pomo25',e:'🧺',n:'Domates Bahçesi',d:'25 pomodoro tamamla',t:c => c.pomos >= 25,p:c => [c.pomos, 25]},
+  {id:'first_deneme',e:'📝',n:'Deneme Savaşçısı',d:'İlk denemeni kaydet',t:c => c.deneme >= 1},
+  {id:'q100',e:'💯',n:'100 Soru',d:'Toplam 100 soru çöz',t:c => c.questions >= 100,p:c => [c.questions, 100]},
+  {id:'q1000',e:'🏔️',n:'1000 Soru',d:'Toplam 1000 soru çöz',t:c => c.questions >= 1000,p:c => [c.questions, 1000]},
+  {id:'q5000',e:'🌋',n:'5000 Soru',d:'Toplam 5000 soru çöz',t:c => c.questions >= 5000,p:c => [c.questions, 5000]},
+  {id:'streak7',e:'🔥',n:'Haftalık Alev',d:'7 günlük seri yap',t:c => c.streak >= 7,p:c => [c.streak, 7]},
+  {id:'streak30',e:'☄️',n:'Durdurulamaz',d:'30 günlük seri yap',t:c => c.streak >= 30,p:c => [c.streak, 30]},
+  {id:'net10',e:'🎯',n:'Çift Hane',d:'Tek kayıtta bir derste 10 net üstü yap',t:c => c.maxNet > 10},
+  {id:'perfect',e:'💎',n:'Kusursuz',d:'En az 10 soruluk maçta hiç yanlış ve boş yapma',t:c => c.perfect},
+  {id:'night',e:'🦉',n:'Gece Kuşu',d:'00:00–04:00 arası çalışmaya başla',t:c => c.night},
+  {id:'early',e:'🌅',n:'Sabahçı',d:'05:00–08:00 arası çalışmaya başla',t:c => c.early},
+  {id:'focus3h',e:'🧘',n:'Zen Ustası',d:'Tek günde 3 saat odak/pomodoro',t:c => c.maxFocusDay >= 180,p:c => [Math.floor(c.maxFocusDay), 180]},
+  {id:'marathon',e:'🏃',n:'Maratoncu',d:'Kesintisiz 45+ dk odak turu',t:c => c.longFocus},
+  {id:'shield',e:'🛡️',n:'Delinmez Kalkan',d:'Kalkan açık, bozulmadan 30+ dk tur',t:c => c.shieldOk},
+  {id:'combo',e:'⚡',n:'Kombo Ustası',d:'x1.5 komboya ulaş',t:c => c.comboMax >= 1.5},
+  {id:'golden',e:'✨',n:'Altın Avcı',d:'Altın saatte bir tur bitir',t:c => c.golden},
+  {id:'record',e:'🏆',n:'Rekortmen',d:'İlk kişisel rekorunu kır',t:c => c.records >= 1},
+  {id:'quest10',e:'📜',n:'Görev Adamı',d:'10 günlük görev tamamla',t:c => c.questsDone >= 10,p:c => [c.questsDone, 10]},
+  {id:'pledge7',e:'🤝',n:'Sözünün Eri',d:'7 kez günlük sözünü tut',t:c => c.pledges >= 7,p:c => [c.pledges, 7]},
+  {id:'boss1',e:'💡',n:'Boss Avcısı',d:'Pazar bossunu yen',t:c => c.boss >= 1},
+  {id:'gold_league',e:'🥇',n:'Altın Lig',d:'Altın lige yüksel',t:c => c.tierMax >= 2},
+  {id:'legend',e:'👑',n:'Efsaneler Arasında',d:'Efsane lige yüksel',t:c => c.tierMax >= 4},
+  {id:'tech3',e:'🎓',n:'Teknik Kaşifi',d:'3 farklı çalışma tekniği dene',t:c => c.techs >= 3,p:c => [c.techs, 3]},
+  {id:'tech8',e:'🧪',n:'Akademisyen',d:'8 farklı teknik dene',t:c => c.techs >= 8,p:c => [c.techs, 8]},
+  {id:'review',e:'🔁',n:'Tekrar Ustası',d:'Bir konunun 4 tekrarını da bitir',t:c => c.reviews >= 1},
+  {id:'lv5',e:'⭐',n:'Net Makinesi',d:'5. seviyeye ulaş',t:c => c.level >= 5},
+  {id:'lv20',e:'👹',n:'YKS Boss',d:'20. seviyeye ulaş',t:c => c.level >= 20},
+  {id:'hours10',e:'⏳',n:'10 Saat',d:'Toplam 10 saat çalış',t:c => c.totalMin >= 600,p:c => [Math.floor(c.totalMin / 60), 10]},
+  {id:'hours100',e:'🏛️',n:'100 Saat',d:'Toplam 100 saat çalış',t:c => c.totalMin >= 6000,p:c => [Math.floor(c.totalMin / 60), 100]},
+  {id:'gamer',e:'🎮',n:'Hak Ettim',d:'Kazandığın oyun süresini ilk kez kullan',t:c => c.played >= 1}
+];
+function achCtx(){
+  const c = {questions:0,matches:0,focus:0,pomos:0,deneme:0,maxNet:-99,perfect:false,night:false,early:false,longFocus:false,shieldOk:false,golden:false,totalMin:0,maxFocusDay:0};
+  const fd = {};
+  for (const r of studyRecs()){
+    c.totalMin += r.sureDk || 0;
+    const h = new Date(r.startTs || r.ts).getHours();
+    if (h < 4) c.night = true; if (h >= 5 && h < 8) c.early = true;
+    if (r.altin) c.golden = true;
+    if (r.mod === 'mac'){ c.matches++; c.questions += solved(r); c.maxNet = Math.max(c.maxNet, r.net); if (r.soru >= 10 && r.yanlis === 0 && r.bos === 0) c.perfect = true; }
+    if (r.mod === 'deneme'){ c.deneme++; c.questions += solved(r); (r.detay || []).forEach(d => c.maxNet = Math.max(c.maxNet, d.net)); }
+    if (r.mod === 'odak' || r.mod === 'pomodoro'){ const k = dk(r.ts); fd[k] = (fd[k] || 0) + r.sureDk; }
+    if (r.mod === 'odak'){ c.focus++; if (r.kesintisiz && r.sureDk >= 45) c.longFocus = true; }
+    if (r.mod === 'pomodoro' && r.tam) c.pomos++;
+    if (r.kalkan === 'ok' && r.sureDk >= 30) c.shieldOk = true;
+  }
+  c.maxFocusDay = Math.max(0, ...Object.values(fd));
+  Object.assign(c, {streak:Math.max(M.streak.best, curStreak()), level:levelInfo(M.xp).lv, comboMax:M.cnt.comboMax, records:M.cnt.records, questsDone:M.cnt.questsDone,
+    played:M.cnt.played, pledges:M.cnt.pledgesKept, boss:M.cnt.bossWins, tierMax:(M.league && M.league.tierMax) || 0, techs:Object.keys(M.cnt.techs).length, reviews:M.cnt.reviewsDone});
+  return c;
+}
+function checkAch(){ const out = []; for (let loop = 0; loop < 3; loop++){ const c = achCtx(); let any = false; for (const a of ACH){ if (!M.ach[a.id] && a.t(c)){ M.ach[a.id] = Date.now(); M.xp += 30; out.push(a); any = true; } } if (!any) break; } return out; }
+
+/* ---------- Efsaneler Ligi ---------- */
+const TIERS = [
+  {n:'Bronz',e:'🥉',min:60,c:'#d39a66'},{n:'Gümüş',e:'🥈',min:120,c:'#c3ccda'},{n:'Altın',e:'🥇',min:200,c:'#ffd166'},
+  {n:'Elmas',e:'💎',min:300,c:'#6fe3ff'},{n:'Efsane',e:'👑',min:420,c:'#ff7a45'}
+];
+const XPM = 3; // botlar için dakika başı lig puanı
+const CURVES = {
+  day:[0,0,0,0,0,0,1,3,5,6,6,6,4,5,6,6,6,5,4,3,2,1,0,0],
+  night:[2,1,0,0,0,0,0,0,0,1,1,1,1,1,2,2,3,4,6,7,8,8,7,5],
+  steady:[0,0,0,0,0,0,0,1,3,5,6,6,3,2,5,6,6,4,2,2,1,1,0,0],
+  burst:[1,0,0,0,0,0,1,2,3,4,4,5,5,5,6,6,6,6,6,6,6,5,4,2]
+};
+const LEGENDS = [
+  {id:'sancar',n:'Aziz Sancar',tag:'Durmayan',av:'🧬',col:'#3ddc97',f:1.0,v:.06,lp:1.0,curve:'day',
+    style:'Hiç boş gün bırakmaz. Onu geçmenin yolu seriyi koparmamak.',
+    facts:['2015 Nobel Kimya Ödülü sahibi; Mardin Savur doğumlu.','Nobel sonrası yazdığı kitabın önsözünde kendini önce "çok ama çok çalışmış" biri olarak tanımlar.','Laboratuvarında çalışan bir araştırmacı, onun haftanın 7 günü çalıştığını anlatmıştır.'],
+    src:[['Cumhuriyet, kitabın önsözü üzerine haber','https://www.cumhuriyet.com.tr/haber/yeni-bulus-yakinda-1791761'],['A Haber / Sabah, Dr. Y. K. Akyel röportajı','https://www.ahaber.com.tr/yasam/2023/01/23/genc-akademisyen-aziz-sancarla-mesaisini-anlatti-haftanin-7-gunu-calisiyor']]},
+  {id:'curie',n:'Marie Curie',tag:'Gece Kuşu',av:'⚗️',col:'#a78bfa',f:1.05,v:.3,lp:1.0,curve:'night',
+    style:'Akşam 18:00\'den sonra hızlanır. Gece seansı yapmazsan kaçar.',
+    facts:['İki farklı alanda (Fizik 1903, Kimya 1911) Nobel kazanan ilk kişi.','Öğrenciyken ısıtılmayan, ışığı az odalarda gece geç saatlere kadar çalıştığı, ekmek ve çayla yetindiği anlatılır.'],
+    src:[['Encyclopedia.com, "Madame Curie" maddesi','https://www.encyclopedia.com/arts/culture-magazines/madame-curie']]},
+  {id:'einstein',n:'Albert Einstein',tag:'Verimli',av:'🧠',col:'#5aa9ff',f:.7,v:.25,lp:1.45,curve:'steady',
+    style:'Az saat çalışır ama her dakikası değerli. Onu kaliteyle, yüksek netle yenersin.',
+    facts:['1921 Nobel Fizik Ödülü sahibi.','Anlatılana göre gecede yaklaşık 10 saat uyur, her gün yürüyüşe çıkardı (kesin kayıt değildir).'],
+    src:[['Over60, "Einstein\'s habits"','https://oversixty.com.au/amp/health/mind/what-you-can-learn-from-einsteins-habits']]}
+];
+const BOSS = {id:'edison',n:'Thomas Edison',tag:'Pazar Bossu',av:'💡',col:'#ff5d6c',
+  facts:['65 yaşındayken bir haftada 112 saat 6 dakika çalıştığını gösteren mesai kartı müzede sergileniyor (günde ~16 saat).','4–5 saatlik uykunun kendisine yettiğini söylerdi.'],
+  src:[['Thomas Edison Center, mesai kartı','https://www.tomedison.org/blog/relentless-work-ethic'],['The Marginalian, Edison ve uyku','https://www.themarginalian.org/2013/02/11/thomas-edison-on-sleep-and-success/']]};
+function curveFrac(name, hourFloat){ const c = CURVES[name]; const tot = c.reduce((a, b) => a + b, 0); let acc = 0; for (let h = 0; h < 24; h++){ if (hourFloat >= h + 1) acc += c[h]; else if (hourFloat > h){ acc += c[h] * (hourFloat - h); break; } else break; } return acc / tot; }
+function botDay(bot, tier, k){ const rnd = rngFrom(hashStr(bot.id + k)); const f = 1 + (rnd() - .5) * 2 * bot.v; return TIERS[tier].min * bot.f * f * XPM * bot.lp; }
+function botLP(bot, tier, ws, until){
+  let lp = 0;
+  for (let i = 0; i < 7; i++){
+    const ds = new Date(ws); ds.setDate(ds.getDate() + i); const t0 = ds.getTime(); if (t0 >= until) break;
+    const full = botDay(bot, tier, dk(t0));
+    if (until >= t0 + DAY) lp += full;
+    else { const d = new Date(until); lp += full * curveFrac(bot.curve, d.getHours() + d.getMinutes() / 60); }
+  }
+  return Math.round(lp);
+}
+function userLP(ws, until){ return Math.round(R.filter(r => valid(r) && r.ts >= ws && r.ts < until).reduce((a, r) => a + (r.xp || 0), 0)); }
+function ensureLeague(){ if (!M.league) M.league = {since:Date.now(), tier:0, tierMax:0, week:wkey(Date.now()), season:dk(Date.now()).slice(0, 7), history:[], bossWon:{}}; return M.league; }
+function standings(ws, until){
+  const L = ensureLeague(); const bs = Math.max(ws, sod(L.since || 0));
+  const rows = LEGENDS.map(b => ({id:b.id, n:b.n, av:b.av, col:b.col, tag:b.tag, lp:botLP(b, L.tier, bs, until)}));
+  rows.push({id:'ghost', n:'Gölgen', av:'👤', col:'#6b7891', tag:'geçen haftaki sen', lp:userLP(ws - WEEK, until - WEEK)});
+  rows.push({id:'me', n:P.name || 'Sen', av:P.avatar, col:'#ff9d5c', tag:'sen', lp:userLP(ws, until), me:true});
+  return rows.sort((a, b) => b.lp - a.lp);
+}
+function bossHP(tier){ return Math.round(TIERS[tier].min * 1.6 * XPM); }
+function bossDamage(){ const s = sod(Date.now()); return Math.round(R.filter(r => valid(r) && r.ts >= s).reduce((a, r) => a + (r.xp || 0) * (r.mod === 'deneme' ? 2 : 1), 0)); }
+const isSunday = () => new Date().getDay() === 0;
+function checkBoss(){ const L = ensureLeague(); const k = todayKey(); if (!isSunday() || L.bossWon[k]) return false; if (bossDamage() >= bossHP(L.tier)){ L.bossWon[k] = true; M.xp += 150; M.cnt.bossWins++; return true; } return false; }
+function evalLeague(){
+  const L = ensureLeague(); const ev = []; const cur = wkey(Date.now());
+  if (L.week !== cur){
+    const ws = parseDay(L.week).getTime();
+    if (Date.now() - ws < 5 * WEEK){
+      const st = standings(ws, ws + WEEK); const rank = st.findIndex(r => r.me) + 1;
+      const reward = [0, 200, 120, 60, 0, 0][rank] || 0; M.xp += reward;
+      let move = 0; if (rank <= 2 && L.tier < 4) move = 1; else if (rank >= 5 && L.tier > 0) move = -1;
+      const from = L.tier; L.tier += move; L.tierMax = Math.max(L.tierMax, L.tier);
+      L.history.unshift({week:L.week, rank, tier:from, move, lp:st.find(r => r.me).lp}); L.history = L.history.slice(0, 20);
+      ev.push({t:'league', rank, move, from, to:L.tier, reward});
+    }
+    L.week = cur;
+  }
+  const season = todayKey().slice(0, 7);
+  if (L.season !== season){ if (L.tier > 0){ L.tier--; ev.push({t:'season', to:L.tier}); } L.season = season; }
+  return ev;
+}
+
+/* ---------- vurucu sözler (özgün) ---------- */
+const LINES = {
+  tatli:{
+    idle:['Sadece 10 dakika. Gerisini sonra düşünürüz.','Küçük bir maçla ısın, gerisi gelir.','Bugün de bir adım atalım mı?','Masaya otur, ilk soruyu birlikte çözelim.'],
+    heart:['Bir canın gitti, ama oyun bitmedi. Bugün telafi edelim.','Dün olmadı, bugün olur. Başla yeter.'],
+    passed:['Rakibin biraz öne geçti, bir maçla yakalarsın.','Fark az, bir tur yeter.'],
+    quit:['Yarıda bıraktın, sorun değil. Kısa bir tur daha?'],
+    playEnd:['Oyun güzeldi, şimdi kısa bir maç?','Mola bitti şampiyon, sahaya dön.'],
+    shield:['Kalkan kırıldı. Telefonu bırak, kaldığın yerden devam.'],
+    praise:['Harika gidiyorsun, aynen devam!','İşte bu! Bugün sayılır.','Gurur verici bir gün.'],
+    over:['Canlar bitti ama sen bitmedin. Sıfırdan, daha akıllıca.']
+  },
+  sert:{
+    idle:['Bugün 0 dakika. Rakiplerin şu an soru çözüyor.','Telefonu kaydırmak net getirmiyor. Maça başla.','Hayal kurmak bedava, sıralama değil.','Erteleme bitince başlayacaksın. Ne zaman?'],
+    heart:['Bir can gitti. Bir tane daha gitmesine izin verme.','Dün boş geçti. Bugün iki kat çalışacaksın.'],
+    passed:['Seni geçtiler. Bunu kabul ediyor musun?','Lig tablosuna bak. Sonra masaya otur.'],
+    quit:['Maçı yarıda bıraktın. Sınavda bu lüksün olmayacak.'],
+    playEnd:['Oyun bitti. Şimdi gerçek oyun başlıyor.','Süre doldu. Masaya dön, kahraman.'],
+    shield:['Kalkan kırıldı. Dikkatin dağıldı, topla.'],
+    praise:['Böyle devam. Sıralama bunu görecek.','Bugünkü sen dünküyü yendi.','Güzel. Ama yarın daha iyisi.'],
+    over:['Canlar bitti. Bahane değil plan lazım.']
+  },
+  acimasiz:{
+    idle:['Sıralama, bahanelerine bakmaz. Kalk, masaya otur.','Bir yıl sonra bugünü hatırlayacaksın. Nasıl hatırlamak istiyorsun?','Rakibin yorulmuyor. Sen neden duruyorsun?','Hedefin büyük, çalışma süren sıfır. Bu tutmaz.'],
+    heart:['Can gitti. Seriyi kaybetmeye bu kadar yakınken uyuyor musun?','Dün yoktun. Bugün de yoksan, ligde de olmayacaksın.'],
+    passed:['Geride kalıyorsun. Bot bile senden çok çalışıyor.','Tablonun dibi rahat görünüyor olabilir. Değil.'],
+    quit:['Yarıda bırakmak alışkanlık olur. Bitir.'],
+    playEnd:['Süre bitti. Oyun karakterin değil, sen sınava gireceksin.','Eğlence bitti. Netler kendiliğinden artmıyor.'],
+    shield:['Kalkan kırıldı. O video bekler, sınav beklemez.'],
+    praise:['İyi. Şimdi bunu her gün yap.','Bugün kazandın. Yarın yine kazan.','Rakipler bu gün seni konuşacak.'],
+    over:['Canlar bitti. Ya şimdi değişirsin ya hiç.']
+  }
+};
+function line(trigger){ const t = LINES[S.tone] || LINES.sert; const a = t[trigger] || LINES.sert[trigger] || ['']; return a[Math.floor(Math.random() * a.length)]; }
+
+/* ---------- Teknik Akademisi ---------- */
+const TECHS = [
+  {id:'recall',f:['all'],e:'🧠',n:'Kendini Test Et',s:'Okuduktan sonra kapat, hatırladığını yaz.',why:'Bilgiyi geri çağırmak, tekrar okumaktan çok daha kalıcı öğrenme sağlar. Araştırmalarda en güçlü etkisi olan yöntemlerden biridir.',steps:['10 dk konu çalış.','Kitabı kapat, boş kâğıda hatırladığın her şeyi yaz.','Kitabı aç, eksikleri kırmızıyla tamamla.','Kırmızılar bir sonraki tekrarın listesi.'],try:{mode:'focus',min:15}},
+  {id:'spaced',f:['all'],e:'🔁',n:'Aralıklı Tekrar',s:'Konuyu 1-3-7-14 gün arayla tekrar et.',why:'Unutmaya başladığın anda tekrar etmek hafızayı güçlendirir. Uygulama tekrar günlerini senin yerine takip eder.',steps:['Bir konu çalış, bitince "Tekrar planına ekle" de.','Ana sayfada tekrar günü gelen konular görünür.','Her tekrar 15 dk kısa bir turdur.','4 tekrarı bitiren konu kalıcı olur.'],try:{mode:'focus',min:15,review:true}},
+  {id:'feynman',f:['all'],e:'🗣️',n:'Feynman Tekniği',s:'Konuyu 12 yaşında birine anlatır gibi sesli anlat.',why:'Basitçe anlatamadığın yer, aslında anlamadığın yerdir. Eksikleri hemen ortaya çıkarır.',steps:['Konunun adını kâğıdın başına yaz.','Basit kelimelerle sesli anlat, kâğıda not al.','Takıldığın yerde kaynağa dön.','Benzetme ve örnekle tekrar anlat.'],try:{mode:'focus',min:20}},
+  {id:'pomodoro',f:['all'],e:'🍅',n:'Pomodoro',s:'25 dk tam odak, 5 dk mola, 4 turda bir uzun mola.',why:'Odak süresi kısa olanlar için idealdir: süre belli olduğu için başlamak kolaylaşır.',steps:['Telefonu ters çevir, tek konu seç.','25 dk boyunca sadece o işi yap.','Molada ekrandan uzaklaş.','4 domatesten sonra 15 dk uzun mola.'],try:{mode:'pomo'}},
+  {id:'interleave',f:['SAY','EA'],e:'🔀',n:'Karışık Set',s:'Tek konu yerine farklı konulardan karışık sorular çöz.',why:'Sınavda sorular karışık gelir. "Bu hangi konu, hangi yöntem?" diye düşünmeyi öğretir.',steps:['3-4 farklı konudan soru seç.','Sırayı karıştır, konu başlığına bakmadan çöz.','Her soruda önce yöntemi söyle, sonra çöz.'],try:{mode:'match',q:15,min:22}},
+  {id:'worked',f:['SAY','EA'],e:'📐',n:'Çözümlü Örnekten Başla',s:'Önce çözümü incele, sonra benzerini kendin çöz.',why:'Yeni bir konuda doğrudan zor soruya girmek yerine çözüm yolunu görmek öğrenmeyi hızlandırır.',steps:['Çözümlü 2 örneği satır satır incele.','Her adımın "neden"ini kendine söyle.','Çözüme bakmadan benzer 3 soru çöz.'],try:{mode:'focus',min:25}},
+  {id:'errors',f:['SAY','EA','SOZ','DIL'],e:'🩺',n:'Hata Analizi',s:'Her yanlışı bilgi, işlem ya da dikkat diye etiketle.',why:'Aynı yanlışı tekrar yapmanın önüne geçer. Maç sonucu ekranında yanlışlarını etiketleyebilirsin.',steps:['Maçı bitir, yanlışları işaretle.','Her yanlışa etiket ver: Bilgi / İşlem / Dikkat.','Bilgi eksiklerini konu listesine yaz.','İstatistikte hangi hatayı çok yaptığını gör.'],try:{mode:'match',q:15,min:20}},
+  {id:'formula',f:['SAY','EA'],e:'🧾',n:'Formül Türet',s:'Formülü ezberleme, nereden geldiğini bir kez türet.',why:'Türettiğin formülü unutsan bile yeniden kurabilirsin.',steps:['Formülü yaz, kaynağını sor: nereden geliyor?','Çözümsüz kâğıtta baştan türet.','3 soruda uygula.'],try:{mode:'focus',min:15}},
+  {id:'sprint',f:['SAY','EA','SOZ','DIL'],e:'⏱️',n:'Süreli Mini Set',s:'Kısa sürede 10 soru: hız ve sınav refleksi.',why:'Sınav süresine alışmanı sağlar ve tempo hissini geliştirir.',steps:['10 soru, 12 dakika.','Takıldığın soruyu işaretle, geç.','Sonra işaretlilere dön.'],try:{mode:'match',q:10,min:12}},
+  {id:'timeline',f:['SOZ','EA'],e:'🗓️',n:'Zaman Çizelgesi',s:'Tarih olaylarını sıralı bir hikâyeye çevir.',why:'Olayları neden-sonuç zinciriyle bağlamak tek tek ezberlemekten kolaydır.',steps:['Dönemi yatay bir çizgiye yerleştir.','Olayları tarihleriyle çizgiye koy.','Her olayın bir öncekine bağını tek cümleyle yaz.'],try:{mode:'focus',min:20}},
+  {id:'palace',f:['SOZ','EA','DIL'],e:'🏰',n:'Hafıza Sarayı',s:'Bilgileri evindeki odalara yerleştir.',why:'Mekânsal hafıza çok güçlüdür; uzun listeleri ezberlemekte işe yarar.',steps:['Evinde sabit bir rota seç (kapı, koltuk, masa...).','Her duraka bir bilgiyi tuhaf bir görüntüyle koy.','Rotada zihnen yürüyerek bilgileri say.'],try:{mode:'focus',min:15}},
+  {id:'mnemonic',f:['SOZ','EA','DIL'],e:'🔤',n:'Kodlama ve Kısaltma',s:'Akılda kalıcı kodlar uydur (eser-yazar-dönem).',why:'Komik ve tuhaf kodlar akılda daha uzun kalır.',steps:['Ezberlenecek listeyi yaz.','Baş harflerden bir kelime ya da cümle uydur.','Kodu sesli tekrar et, ertesi gün test et.'],try:{mode:'focus',min:15}},
+  {id:'paragraph',f:['SOZ','EA','all'],e:'📖',n:'Paragraf Stratejisi',s:'Önce soru kökü, sonra metin; ana fikri işaretle.',why:'TYT Türkçe paragraf sorularında zaman kazandırır ve dikkat hatalarını azaltır.',steps:['Önce soru kökünü oku: ne soruluyor?','Metni okurken ana fikir cümlesinin altını çiz.','Seçenekleri metinle tek tek eşle.'],try:{mode:'match',q:15,min:20,lesson:'Türkçe'}},
+  {id:'mindmap',f:['SOZ','EA'],e:'🕸️',n:'Zihin Haritası',s:'Konuyu merkezden dallara ayır.',why:'Coğrafya ve felsefe gibi bağlantılı konularda bütünü görmeni sağlar.',steps:['Konuyu kâğıdın ortasına yaz.','Ana başlıkları dallar halinde çiz.','Her dala anahtar kelime ve örnek ekle.'],try:{mode:'focus',min:20}},
+  {id:'vocab',f:['DIL'],e:'🗂️',n:'Kelime Kartları',s:'Kelimeyi aralıklı tekrarla ve cümle içinde öğren.',why:'Kelime bilgisi YDT\'de her soruyu etkiler; cümle içinde öğrenmek kalıcılığı artırır.',steps:['Günde 20 yeni kelime seç.','Her biri için kendi cümleni kur.','Ertesi gün, 3 gün ve 7 gün sonra tekrar et.'],try:{mode:'focus',min:15,review:true}},
+  {id:'speedread',f:['DIL'],e:'📰',n:'Hızlı Okuma Seti',s:'Süreli okuma ve soru çözme.',why:'Uzun İngilizce paragraflarda tempo kazandırır.',steps:['Bir okuma parçası seç, süre tut.','İlk okumada ana fikri yakala.','Soruları çöz, bilmediğin kelimeleri karta yaz.'],try:{mode:'match',q:10,min:15}}
+];
+const fieldTechs = () => TECHS.filter(t => t.f.includes('all') || t.f.includes(S.field));
+
+/* ---------- tekrar planı ---------- */
+const REV_STEPS = [1, 3, 7, 14];
+function addReview(exam, lesson, topic){ if (!topic) return false; if (M.reviews.some(r => !r.done && r.topic === topic && r.lesson === lesson)) return false; M.reviews.push({id:uid(), exam, lesson, topic, created:todayKey(), idx:0, done:false}); saveM(); return true; }
+function dueReviews(){ const t = todayKey(); return M.reviews.filter(r => !r.done && addDays(r.created, REV_STEPS[r.idx]) <= t); }
+
+/* ---------- puanlama: kombo, rekor, altın saat ---------- */
+function comboState(){ const c = M.combo, now = Date.now(); const active = c.lastEnd && dk(c.lastEnd) === dk(now) && now - c.lastEnd <= 30 * MIN; return {active, next:Math.min(1.5, r1(1 + .1 * (c.count + 1))), left:active ? Math.ceil((c.lastEnd + 30 * MIN - now) / MIN) : 0}; }
+function calcMatch(s, d, y){
+  const q = s.q, b = Math.max(0, q - d - y), net = r2(d - y / 4);
+  const end = s.endTs || Date.now(); const el = Math.min(s.durMs, end - s.startTs);
+  const ans = d + y, secPer = ans ? el / 1000 / ans : Infinity;
+  const sus = ans > 0 && secPer < 10;
+  const lines = []; lines.push({l:d + ' doğru × 10', xp:d * 10}); if (y) lines.push({l:y + ' yanlış × −2', xp:-y * 2});
+  let base = d * 10 - y * 2;
+  const frac = el / s.durMs;
+  if (frac < .85 && q > 0 && net / q >= .7){ const sp = Math.round(net * 2 * (1 - frac)) + 5; lines.push({l:'⚡ Hız bonusu', xp:sp}); base += sp; }
+  const golden = isGolden(s.startTs); if (golden && base > 0){ lines.push({l:'✨ Altın saat ×2', xp:base}); base *= 2; }
+  const c = M.combo; let count = 0; if (c.lastEnd && dk(c.lastEnd) === dk(s.startTs) && s.startTs - c.lastEnd <= 30 * MIN) count = c.count + 1;
+  const mult = Math.min(1.5, r1(1 + .1 * count));
+  if (mult > 1 && base > 0) lines.push({l:'🔗 Kombo ×' + mult.toFixed(1), xp:Math.round(base * (mult - 1))});
+  const key = 'mac:' + s.exam + ':' + s.lesson; const prev = M.bests[key];
+  const isRec = prev != null && net > prev && !sus; if (isRec) lines.push({l:'🏆 Yeni rekor', xp:25});
+  if (s.kalkan) lines.push({l:'—', xp:0});
+  return {b, net, el, sus, secPer, lines:lines.filter(x => x.l !== '—'), mult, count, isRec, key, golden};
+}
+function calcFocus(el, s, min){
+  const lines = [{l:min + ' dk × 2', xp:min * 2}]; let base = min * 2;
+  const unint = (s.pauses || 0) === 0 && !s.shieldBroken;
+  if (unint && min > 25){ const b = min >= 45 ? 50 : 25; lines.push({l:'🧱 Kesintisiz tur bonusu', xp:b}); base += b; }
+  if (s.kalkan && !s.shieldBroken && min >= 10){ const b = Math.round(base * .15); lines.push({l:'🛡️ Kalkan bonusu', xp:b}); base += b; }
+  const golden = isGolden(s.startTs); if (golden && base > 0){ lines.push({l:'✨ Altın saat ×2', xp:base}); }
+  const prev = M.bests.odak; const isRec = prev != null && min > prev && min >= 10; if (isRec) lines.push({l:'🏆 En uzun odak rekoru', xp:25});
+  return {lines, isRec, unint, golden, sus:el > 4 * 60 * MIN};
+}
+
+/* ---------- kayıt + ödül hattı ---------- */
+function commit(rec, lines, extra = {}){
+  const lvBefore = levelInfo(M.xp).lv;
+  rec.xp = rec.supheli ? 0 : Math.round(lines.reduce((a, l) => a + l.xp, 0));
+  if (!rec.supheli && rec.tech && !M.cnt.techs[rec.tech]){ M.cnt.techs[rec.tech] = Date.now(); lines.push({l:'🎓 Yeni teknik denendi', xp:40}); rec.xp += 40; }
+  Data.addRecord(rec); R.push(rec);
+  M.xp = Math.max(0, M.xp + rec.xp);
+  let bankMin = 0; if (!rec.supheli){ bankMin = rec.sureDk * S.ratio / 60; bankEarn(bankMin); }
+  let pledgeHit = false; const pl = pledgeToday(); if (pl && !pl.kept && todayMin() >= pl.min){ pl.kept = true; M.xp += pl.min; M.cnt.pledgesKept++; pledgeHit = pl.min; }
+  const boss = checkBoss();
+  const quests = checkQuests();
+  const badges = checkAch();
+  saveM();
+  const lvAfter = levelInfo(M.xp).lv;
+  return {lines, total:rec.xp, bankMin, quests, badges, levelUp:lvAfter > lvBefore ? lvAfter : 0, record:!!extra.record, sus:!!rec.supheli, pledgeHit, boss, rec};
+}
+/* =========================================================
+   EKRANLAR
+   ========================================================= */
+const ui = {view:'home', mTab:'mac', mExam:'TYT', mLesson:null, mQ:S.matchQ, mMin:S.matchMin, mTopic:'', mTech:null,
+  fTab:'odak', fExam:'TYT', fLesson:null, fTopic:'', fPreset:25, fKalkan:false, fTech:null, fReview:null,
+  dExam:'TYT', dIn:{TYT:{}, AYT:{}}, dMin:null, stPeriod:'week', stLesson:null, stMetric:'net', meTab:'stats', acFilter:'mine', lgInfo:null};
+
+function seg(k, opts, cur, cls = ''){ return '<div class="seg ' + cls + '">' + opts.map(([v, l]) => '<button data-act="set" data-k="' + k + '" data-v="' + esc(v) + '" class="' + (String(cur) === String(v) ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'; }
+function chipsSet(k, opts, cur, num){ return '<div class="chips">' + opts.map(([v, l]) => '<button class="cp ' + (String(cur) === String(v) ? 'on' : '') + '" data-act="set" data-k="' + k + '" data-v="' + esc(v) + '"' + (num ? ' data-num="1"' : '') + '>' + esc(l) + '</button>').join('') + '</div>'; }
+function stepper(k, v, min, max, step = 1, tgt = 'ui'){ return '<div class="stp"><button data-act="step" data-t="' + tgt + '" data-k="' + k + '" data-d="' + (-step) + '" data-min="' + min + '" data-max="' + max + '" aria-label="azalt">−</button><div class="v num">' + v + '</div><button data-act="step" data-t="' + tgt + '" data-k="' + k + '" data-d="' + step + '" data-min="' + min + '" data-max="' + max + '" aria-label="artır">+</button></div>'; }
+function fixLesson(p){ const ls = lessonsFor(ui[p + 'Exam']); if (!ls.find(l => l.name === ui[p + 'Lesson'])) ui[p + 'Lesson'] = ls[0] ? ls[0].name : null; return ls; }
+const noAyt = '<div class="empty">Dil alanında AYT dersi yok (YDT ayrı bir sınav). Alanını <b>Ben → Ayarlar</b> bölümünden değiştirebilirsin.</div>';
+
+/* ---------- HUD ---------- */
+function renderHUD(){
+  const li = levelInfo(M.xp);
+  $('#hud').innerHTML = '<button class="hava" data-act="go" data-v="me" aria-label="Profil">' + esc(P.avatar) + '<i>' + li.lv + '</i></button>' +
+    '<div class="hmid"><div class="hname">' + esc(P.name || 'Oyuncu') + ' · <span class="mu">' + li.title + '</span></div><div class="xpbar sm"><i style="width:' + (li.cur / li.need * 100).toFixed(1) + '%"></i></div></div>' +
+    '<div class="hchips"><div class="chip" title="Seri"><span class="flame">🔥</span><b>' + curStreak() + '</b></div><div class="chip" title="Can">❤️<b>' + M.hearts + '</b></div><div class="chip" title="Oyun bankası">🎮<b>' + Math.floor(bankAvail()) + '</b></div></div>';
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === ui.view));
+}
+
+/* ---------- ANA SAYFA ---------- */
+function vHome(){
+  const li = levelInfo(M.xp), bank = bankAvail(), exp = bankNextExpiry(), lock = bankLock(), cb = comboState(), qs = getQuests();
+  const tm = todayMin(), pl = pledgeToday(), gh = goldenHour(todayKey()), nowH = new Date().getHours();
+  const hearts = '❤️'.repeat(Math.max(0, M.hearts)) + '🖤'.repeat(Math.max(0, 3 - M.hearts));
+  const coachTrig = tm === 0 ? 'idle' : (pl && !pl.kept ? 'idle' : 'praise');
+  const coach = (tm === 0 && nowH >= 9) || (pl && !pl.kept && nowH >= 15) || (pl && pl.kept) ?
+    '<section class="card coach"><div class="f">📣</div><div><q>' + esc(line(coachTrig)) + '</q><div class="mu sm" style="margin-top:4px">' + (pl ? (pl.kept ? 'Bugünkü sözünü tuttun ✓' : 'Söz: ' + pl.min + ' dk · şu an ' + Math.floor(tm) + ' dk') : 'Bugün henüz çalışmadın.') + '</div></div></section>' : '';
+  const rv = dueReviews();
+  const golden = nowH === gh ? '<section class="card golden"><b>✨ ALTIN SAAT ŞİMDİ!</b> <span class="mu sm">' + gh + ':00–' + (gh + 1) + ':00 arası başlattığın turlar ×2 XP</span></section>' :
+    '<div class="mu sm" style="text-align:center">✨ Bugünün altın saati: <b>' + gh + ':00–' + (gh + 1) + ':00</b> (×2 XP)</div>';
+  return coach +
+  '<section class="card hero"><div class="lvb">' + li.lv + '</div><div style="flex:1"><div class="eb">SEVİYE ' + li.lv + '</div><div class="ttl">' + li.title + '</div><div class="xpbar"><i style="width:' + (li.cur / li.need * 100).toFixed(1) + '%"></i></div><div class="mu xs" style="margin-top:4px">' + li.cur + ' / ' + li.need + ' XP · toplam ' + M.xp + ' XP</div></div></section>' +
+  '<button class="btn pr mega" data-act="go" data-v="match">⚔️ MAÇA BAŞLA</button>' +
+  '<div class="g2"><button class="btn" data-act="quick">⚡ 10 dk mini maç</button><button class="btn" data-act="goTab" data-v="focus" data-t="pomo">🍅 Pomodoro</button></div>' +
+  (cb.active ? '<section class="card combo">🔗 KOMBO ×' + cb.next.toFixed(1) + ' hazır · ' + cb.left + ' dk içinde maça başla</section>' : '') +
+  golden +
+  '<div class="g2">' +
+   '<section class="card sc"><div class="big"><span class="flame">🔥</span> ' + curStreak() + '</div><div class="l">günlük seri</div><div class="hearts" style="margin-top:6px">' + hearts + '</div><div class="s">' + (dayQualified(todayKey()) ? 'Bugün sayıldı ✓' : 'Bugün: 1 maç ya da 20 dk odak') + '</div></section>' +
+   '<section class="card sc"><div class="big">🎮 ' + fmtMin(bank) + '</div><div class="l">oyun bankası</div><div class="s">' + (exp ? fmtMin(exp.min) + ', ' + relDays(exp.at) + ' silinecek' : '1 saat çalış = ' + S.ratio + ' dk oyun') + '</div>' +
+   (lock.locked ? '<button class="btn s w" style="margin-top:8px" data-act="lockInfo">🔒 ' + Math.ceil(lock.need - lock.have) + ' dk kaldı</button>' : '<button class="btn gr s w" style="margin-top:8px" data-act="play"' + (bank < 1 ? ' disabled' : '') + '>OYUN OYNA</button>') + '</section>' +
+  '</div>' +
+  pledgeCard(pl, tm) + bossCard() + raceCard(true) +
+  (rv.length ? '<section class="card"><div class="ch"><h3>🔁 Bugünkü tekrarlar</h3><span class="pill">' + rv.length + '</span></div><div class="list">' + rv.map(r => '<div class="li"><div class="ic">🔁</div><div class="t"><b>' + esc(r.topic) + '</b><div class="mu xs">' + esc(lname(r.exam, r.lesson)) + ' · ' + (r.idx + 1) + '. tekrar</div></div><button class="btn s bl" data-act="doReview" data-v="' + r.id + '">15 dk</button></div>').join('') + '</div></section>' : '') +
+  '<section class="card"><div class="ch"><h3>📜 Günlük görevler</h3><span class="mu sm">' + qs.filter(q => q.done).length + '/3</span></div><div class="list">' +
+   qs.map(q => { const p = Math.min(q.n, questProgress(q)); return '<div class="li"><div class="ic">' + (q.done ? '✅' : '🎯') + '</div><div class="t"><div style="font-weight:700;font-size:14px">' + esc(q.text) + '</div><div class="bar"><i style="width:' + (p / q.n * 100) + '%;' + (q.done ? '' : 'background:var(--bl)') + '"></i></div></div><div class="pill gold">+' + q.xp + '</div></div>'; }).join('') +
+  '</div></section>' + todayCard() + suggestCard() +
+  '<section class="card"><div class="ch"><h3>🎓 Bugünün tekniği</h3><button class="btn s gh" data-act="go" data-v="academy">Tümü</button></div>' + techMini(fieldTechs()[hashStr(todayKey()) % fieldTechs().length]) + '</section>';
+}
+function relDays(at){ const d = (at - Date.now()) / DAY; if (d < 1) return Math.max(1, Math.ceil(d * 24)) + ' saat içinde'; return Math.ceil(d) + ' gün içinde'; }
+function pledgeCard(pl, tm){
+  if (!pl) return '<section class="card"><div class="ch"><h3>🤝 Günlük söz</h3></div><div class="mu sm">Bugün kaç dakika çalışacaksın? Sözünü tutarsan dakika kadar XP ve can kazanırsın. Söz tamamlanmadan oyun bankası açılmaz.</div><div style="margin-top:10px">' + pledgeChips() + '</div></section>';
+  const p = Math.min(1, tm / pl.min);
+  return '<section class="card"><div class="ch"><h3>🤝 Sözün: ' + pl.min + ' dk</h3><span class="' + (pl.kept ? 'ok' : 'mu') + ' sm" style="font-weight:800">' + (pl.kept ? 'TUTULDU ✓' : Math.floor(tm) + ' / ' + pl.min + ' dk') + '</span></div><div class="bar" style="height:12px"><i style="width:' + (p * 100) + '%;background:' + (pl.kept ? 'var(--gr)' : 'var(--ac)') + '"></i></div></section>';
+}
+function pledgeChips(){ return '<div class="chips">' + [30, 60, 90, 120, 180, 240].map(m => '<button class="cp" data-act="pledge" data-v="' + m + '">' + fmtMin(m) + '</button>').join('') + '</div>'; }
+function todayCard(){ const s = periodStats('today'); return '<section class="card"><h3>📅 Bugün</h3><div class="g3 st4"><div><div class="v">' + fmtMin(s.min) + '</div><div class="k">süre</div></div><div><div class="v">' + s.solved + '</div><div class="k">soru</div></div><div><div class="v">' + (s.avgNet == null ? '–' : s.avgNet) + '</div><div class="k">ort. net</div></div></div></section>'; }
+function suggestCard(){ const w = weakLessons(); if (!w.length) return ''; const x = w[0]; return '<section class="card"><div class="ch"><h3>💡 Bugün şuna odaklan</h3></div><div class="row"><div style="flex:1"><b>' + esc(lname(x.exam, x.name)) + '</b><div class="mu sm">' + x.reason + '</div></div><button class="btn s pr" data-act="quickLesson" data-e="' + x.exam + '" data-l="' + esc(x.name) + '">Maç</button></div></section>'; }
+
+/* ---------- LİG ---------- */
+function raceCard(compact){
+  const L = ensureLeague(), ws = sow(Date.now()), st = standings(ws, Date.now()), max = Math.max(10, ...st.map(r => r.lp)), t = TIERS[L.tier];
+  const me = st.findIndex(r => r.me) + 1;
+  const ticker = leagueTicker(st);
+  return '<section class="card race"><div class="ch"><h3>' + t.e + ' ' + t.n + ' Ligi · bu hafta</h3>' + (compact ? '<button class="btn s gh" data-act="go" data-v="league">Lig</button>' : '<span class="pill">' + me + '. sıradasın</span>') + '</div>' +
+    st.map((r, i) => '<div class="rr' + (r.me ? ' me' : '') + '"><div class="rk">' + (i + 1) + '</div><div><div class="nm">' + esc(r.av) + ' ' + esc(r.n) + ' <span class="mu xs" style="font-weight:600">' + esc(r.tag) + '</span></div><div class="bx"><i style="width:' + (r.lp / max * 100).toFixed(1) + '%;background:' + r.col + '"></i></div></div><div class="num" style="font-weight:900;font-size:14px">' + r.lp + '</div></div>').join('') +
+    '<div class="mu xs" style="margin-top:6px">İlk 2 üst lige çıkar, son 2 düşer. Puan = haftalık XP.</div>' +
+    (ticker ? '<div class="hint">📢 ' + esc(ticker) + '</div>' : '') + '</section>';
+}
+function leagueTicker(st){
+  const me = st.find(r => r.me), h = new Date().getHours(), above = st[st.indexOf(me) - 1];
+  const act = LEGENDS.filter(b => CURVES[b.curve][h] >= 5).map(b => b.n);
+  if (above && above.lp - me.lp > 0) return above.n + ' seni ' + (above.lp - me.lp) + ' puanla geçiyor. ' + (act.length ? act[0] + ' şu an çalışıyor.' : '') + ' ' + line('passed');
+  if (st[0].me) return 'Liderliğe sen oturuyorsun! ' + (act.length ? act[0] + ' arayı kapatmaya çalışıyor.' : '');
+  return act.length ? act.join(', ') + ' şu an çalışma saatinde.' : '';
+}
+function bossCard(){
+  const L = ensureLeague(), hp = bossHP(L.tier);
+  if (!isSunday()){ const days = (7 - new Date().getDay()) % 7; return '<section class="card boss"><div class="row"><div style="font-size:30px">' + BOSS.av + '</div><div style="flex:1"><b>Pazar Bossu: ' + BOSS.n + '</b><div class="mu sm">' + days + ' gün sonra savaş. Can: ' + hp + ' · denemeler ×2 hasar</div></div></div></section>'; }
+  const dmg = bossDamage(), won = L.bossWon[todayKey()], left = Math.max(0, hp - dmg);
+  return '<section class="card boss' + (won ? '' : ' pop') + '"><div class="ch"><h3>' + BOSS.av + ' BOSS SAVAŞI: ' + BOSS.n + '</h3><span class="pill">' + (won ? 'YENİLDİ ✓' : left + ' can') + '</span></div><div class="hp"><i style="width:' + (left / hp * 100) + '%"></i></div><div class="mu sm" style="margin-top:6px">' + (won ? 'Boss düştü! +150 XP kazandın.' : 'Bugün kazandığın her XP hasar verir, denemeler ×2. Gün bitmeden yık!') + '</div></section>';
+}
+function vLeague(){
+  const L = ensureLeague(), t = TIERS[L.tier];
+  const info = ui.lgInfo ? [...LEGENDS, BOSS].find(b => b.id === ui.lgInfo) : null;
+  return '<section class="card"><div class="tier"><div class="e">' + t.e + '</div><div><div class="eb">EFSANELER LİGİ</div><div class="ttl">' + t.n + ' Ligi</div><div class="mu sm">Botların temposu: günde ~' + fmtMin(t.min) + ' · sezon: ' + L.season + '</div></div></div><div class="lg">' + TIERS.map((x, i) => '<div class="' + (i === L.tier ? 'on' : '') + '">' + x.e + '<br>' + x.n + '</div>').join('') + '</div></section>' +
+    raceCard(false) + bossCard() +
+    '<section class="card"><h3>Rakiplerini tanı</h3><div class="list">' + [...LEGENDS, BOSS].map(b => '<div class="li" data-act="set" data-k="lgInfo" data-v="' + (ui.lgInfo === b.id ? '' : b.id) + '" style="cursor:pointer"><div class="ic">' + b.av + '</div><div class="t"><b>' + b.n + '</b> <span class="mu xs">' + b.tag + '</span><div class="mu xs">' + esc(b.style || 'Haftada bir, pazar günü çıkar. Denemeler ×2 hasar verir.') + '</div></div><span class="mu">' + (ui.lgInfo === b.id ? '▲' : '▼') + '</span></div>' +
+      (ui.lgInfo === b.id ? '<div class="card" style="background:#0f141e"><div class="mu xs" style="font-weight:800;margin-bottom:6px">GERÇEK HAYATTAN (kaynaklı)</div><ul class="steps">' + b.facts.map(f => '<li>' + esc(f) + '</li>').join('') + '</ul><div class="xs mu" style="margin-top:8px">Kaynaklar: ' + b.src.map(s => '<a href="' + s[1] + '" target="_blank" rel="noopener">' + esc(s[0]) + '</a>').join(' · ') + '</div><div class="xs mu" style="margin-top:6px">Botun temposu oyun için uydurulmuştur; gerçek çalışma saatlerini göstermez.</div></div>' : '')).join('') + '</div></section>' +
+    (L.history.length ? '<section class="card"><h3>Geçmiş haftalar</h3><div class="list">' + L.history.slice(0, 6).map(h => '<div class="li"><div class="ic">' + TIERS[h.tier].e + '</div><div class="t"><b>' + h.rank + '. sıra</b> <span class="mu xs">' + h.week + ' haftası · ' + h.lp + ' puan</span></div><div>' + (h.move > 0 ? '⬆️' : h.move < 0 ? '⬇️' : '➖') + '</div></div>').join('') + '</div></section>' : '') +
+    '<section class="card" style="text-align:center"><div style="font-size:30px">🌍</div><b>Gerçek oyuncularla liderlik tablosu</b><div class="mu sm">Yakında! Arkadaşlarınla aynı ligde yarışabileceksin.</div></section>';
+}
+
+/* ---------- MAÇ + DENEME ---------- */
+function vMatch(){
+  const tabs = seg('mTab', [['mac', '⚔️ Soru Maçı'], ['deneme', '📝 Deneme']], ui.mTab);
+  if (ui.mTab === 'deneme') return tabs + vDeneme();
+  const ls = fixLesson('m'); const perQ = ui.mMin * 60 / ui.mQ; const cb = comboState();
+  const tech = ui.mTech ? TECHS.find(t => t.id === ui.mTech) : null;
+  return tabs + (tech ? techBanner(tech, 'mTech') : '') + '<section class="card">' +
+    '<div class="lbl">SINAV</div>' + seg('mExam', [['TYT', 'TYT'], ['AYT', 'AYT']], ui.mExam, 'big') +
+    '<div class="lbl">DERS</div>' + (ls.length ? chipsSet('mLesson', ls.map(l => [l.name, l.name]), ui.mLesson) : noAyt) +
+    '<div class="lbl">KONU (isteğe bağlı)</div><input class="inp" data-inp="ui" data-k="mTopic" value="' + esc(ui.mTopic) + '" placeholder="örn. Problemler" maxlength="60">' +
+    '<div class="lbl">SORU SAYISI</div>' + stepper('mQ', ui.mQ, 1, 120) + '<div style="margin-top:8px">' + chipsSet('mQ', [10, 15, 20, 30, 40].map(v => [v, v]), ui.mQ, 1) + '</div>' +
+    '<div class="lbl">SÜRE (dakika)</div>' + stepper('mMin', ui.mMin, 1, 240) + '<div style="margin-top:8px">' + chipsSet('mMin', [10, 15, 20, 30, 40].map(v => [v, v]), ui.mMin, 1) + '</div>' +
+    '<div class="hint">⏱ Soru başı ≈ <b>' + fmtClock(perQ * 1000) + '</b> · doğru +10, yanlış −2 XP · 4 yanlış 1 doğruyu götürür</div></section>' +
+    (cb.active ? '<section class="card combo">🔗 Bu maç kombo ×' + cb.next.toFixed(1) + ' ile başlar</section>' : '') +
+    '<button class="btn pr mega" data-act="startMatch"' + (ls.length ? '' : ' disabled') + '>⚔️ MAÇA BAŞLA</button>' + recentList(r => r.mod === 'mac', 'Son maçlar');
+}
+function denemeDefMin(e){ return e === 'TYT' ? 165 : 180; }
+function vDeneme(){
+  const e = ui.dExam, ls = lessonsFor(e), inp = ui.dIn[e];
+  const rows = ls.map(l => { const v = inp[l.id] || {}; const d = int(v.d), y = int(v.y); const bad = d + y > l.max; return '<div class="den"><div><b style="font-size:14px">' + l.name + '</b><div class="mu xs">' + l.max + ' soru</div></div><input type="number" inputmode="numeric" min="0" max="' + l.max + '" placeholder="D" value="' + (v.d ?? '') + '" data-inp="den" data-l="' + l.id + '" data-f="d" aria-label="' + l.name + ' doğru"><input type="number" inputmode="numeric" min="0" max="' + l.max + '" placeholder="Y" value="' + (v.y ?? '') + '" data-inp="den" data-l="' + l.id + '" data-f="y" aria-label="' + l.name + ' yanlış"><div class="nt ' + (bad ? 'bad' : '') + '" id="dn-' + l.id + '">' + (bad ? '!' : r2(d - y / 4)) + '</div></div>'; }).join('');
+  return '<section class="card">' + seg('dExam', [['TYT', 'TYT Denemesi'], ['AYT', 'AYT Denemesi']], e, 'big') +
+    (ls.length ? '<div class="den h" style="margin-top:10px"><div>DERS</div><div style="text-align:center">DOĞRU</div><div style="text-align:center">YANLIŞ</div><div style="text-align:right">NET</div></div>' + rows +
+    '<div class="lbl">DENEME SÜRESİ (dk)</div><input class="inp" type="number" inputmode="numeric" data-inp="ui" data-k="dMin" value="' + (ui.dMin ?? denemeDefMin(e)) + '">' +
+    '<div class="netbig" style="margin-top:14px">Toplam net<b id="dTot">' + denemeTotal() + '</b></div><div class="mu xs" style="text-align:center">Net = doğru − yanlış/4 · XP = net × 3 + 30 · Pazar günü boss\'a ×2 hasar</div>' : noAyt) +
+    '</section>' + (ls.length ? '<button class="btn pr mega" data-act="saveDeneme">📝 DENEMEYİ KAYDET</button>' : '') + denemeHistory();
+}
+function denemeTotal(){ const e = ui.dExam; return r2(lessonsFor(e).reduce((a, l) => { const v = ui.dIn[e][l.id] || {}; return a + int(v.d) - int(v.y) / 4; }, 0)); }
+function denemeHistory(){
+  const ds = R.filter(r => r.mod === 'deneme').slice(-10).reverse();
+  if (!ds.length) return '';
+  return '<section class="card"><h3>Deneme geçmişi</h3><div class="list">' + ds.map(r => '<details class="li" style="display:block"><summary class="row"><span class="tag">' + r.sinav + '</span><b style="flex:1">' + r.net + ' net</b><span class="mu xs">' + shortDate(r.ts) + (r.supheli ? ' · şüpheli' : '') + '</span></summary><div style="margin-top:8px">' + (r.detay || []).map(d => '<div class="xpl"><span>' + esc(d.ders) + '</span><span>' + d.dogru + 'D ' + d.yanlis + 'Y · <b>' + d.net + '</b></span></div>').join('') + '</div></details>').join('') + '</div></section>';
+}
+function recentList(f, title){
+  const rs = R.filter(f).slice(-5).reverse(); if (!rs.length) return '';
+  return '<section class="card"><h3>' + title + '</h3><div class="list">' + rs.map(r => '<div class="li"><div class="ic">' + ({mac:'⚔️', odak:'🎯', pomodoro:'🍅', deneme:'📝'}[r.mod]) + '</div><div class="t"><b style="font-size:14px">' + esc(r.sinav + ' ' + r.ders) + '</b>' + (r.konu ? ' <span class="mu xs">' + esc(r.konu) + '</span>' : '') + '<div class="mu xs">' + stamp(r.startTs || r.ts) + ' · ' + fmtMin(r.sureDk) + (r.mod === 'mac' ? ' · ' + r.dogru + 'D ' + r.yanlis + 'Y ' + r.bos + 'B · ' + r.net + ' net' : '') + (r.supheli ? ' · <span class="bad">şüpheli</span>' : '') + '</div></div><div class="pill gold">+' + r.xp + '</div></div>').join('') + '</div></section>';
+}
+
+/* ---------- ODAK + POMODORO ---------- */
+function vFocus(){
+  const tabs = seg('fTab', [['odak', '🎯 Odak Turu'], ['pomo', '🍅 Pomodoro']], ui.fTab);
+  const ls = fixLesson('f'); const tech = ui.fTech ? TECHS.find(t => t.id === ui.fTech) : null;
+  const common = '<div class="lbl">SINAV</div>' + seg('fExam', [['TYT', 'TYT'], ['AYT', 'AYT']], ui.fExam, 'big') +
+    '<div class="lbl">DERS</div>' + (ls.length ? chipsSet('fLesson', ls.map(l => [l.name, l.name]), ui.fLesson) : noAyt) +
+    '<div class="lbl">KONU</div><input class="inp" data-inp="ui" data-k="fTopic" value="' + esc(ui.fTopic) + '" placeholder="örn. Türev, Paragraf, Osmanlı kuruluş" maxlength="60">' +
+    '<div class="set" style="margin-top:10px"><div><b>🛡️ Odak Kalkanı</b><div class="mu xs">Uygulamadan 10 sn\'den uzun çıkarsan kalkan kırılır ve bonus gider. Açıkken ekran uyumaz.</div></div><button class="sw ' + (ui.fKalkan ? 'on' : '') + '" data-act="tog" data-k="fKalkan" aria-label="Kalkan"></button></div>';
+  if (ui.fTab === 'pomo'){
+    return tabs + (tech ? techBanner(tech, 'fTech') : '') + '<section class="card"><div class="eb">POMODORO</div><div class="ttl" style="font-size:19px">' + S.pomoWork + ' dk odak · ' + S.pomoShort + ' dk mola · ' + S.pomoRounds + ' turda ' + S.pomoLong + ' dk uzun mola</div><div class="mu sm">Her 🍅 = dakika × 2 XP + 10 bonus. Süreleri aşağıdan ayarla.</div>' +
+      '<div class="g2" style="margin-top:12px"><div><div class="lbl">ODAK</div>' + stepper('pomoWork', S.pomoWork, 5, 90, 5, 's') + '</div><div><div class="lbl">KISA MOLA</div>' + stepper('pomoShort', S.pomoShort, 1, 30, 1, 's') + '</div><div><div class="lbl">UZUN MOLA</div>' + stepper('pomoLong', S.pomoLong, 5, 45, 5, 's') + '</div><div><div class="lbl">TUR</div>' + stepper('pomoRounds', S.pomoRounds, 2, 8, 1, 's') + '</div></div>' +
+      common + '</section><button class="btn pr mega" data-act="startPomo"' + (ls.length ? '' : ' disabled') + '>🍅 POMODORO BAŞLAT</button>' + recentList(r => r.mod === 'pomodoro', 'Son domatesler');
+  }
+  return tabs + (tech ? techBanner(tech, 'fTech') : '') + (ui.fReview ? '<section class="card combo">🔁 Tekrar turu: ' + esc(ui.fTopic) + '</section>' : '') +
+    '<section class="card"><div class="eb">ODAK TURU</div><div class="ttl" style="font-size:19px">Konu çalış, her dakika +2 XP</div><div class="mu sm">25 dk üstü kesintisiz turlara ekstra bonus.</div>' + common +
+    '<div class="lbl">HEDEF SÜRE</div>' + chipsSet('fPreset', [[15, '15 dk'], [25, '25 dk'], [45, '45 dk'], [0, 'Serbest']], ui.fPreset, 1) + '</section>' +
+    '<button class="btn pr mega" data-act="startFocus"' + (ls.length ? '' : ' disabled') + '>🎯 ODAĞA BAŞLA</button>' + recentList(r => r.mod === 'odak', 'Son odak turları');
+}
+function techBanner(t, k){ return '<section class="card golden"><div class="row"><div style="font-size:26px">' + t.e + '</div><div style="flex:1"><b>Teknik: ' + t.n + '</b><div class="mu xs">' + esc(t.s) + '</div></div><button class="btn s gh" data-act="set" data-k="' + k + '" data-v="">✕</button></div></section>'; }
+
+/* ---------- AKADEMİ ---------- */
+function techMini(t){ const tried = M.cnt.techs[t.id]; return '<div class="leg tk"><div class="av">' + t.e + '</div><div style="flex:1"><div class="tn">' + t.n + (tried ? ' <span class="ok xs">✓ denendi</span>' : '') + '</div><div class="ts">' + esc(t.s) + '</div></div><button class="btn s pr" data-act="tryTech" data-v="' + t.id + '">Dene</button></div>'; }
+function vAcademy(){
+  const f = ui.acFilter; const list = f === 'mine' ? fieldTechs() : TECHS.filter(t => f === 'all' ? true : t.f.includes(f));
+  const tried = Object.keys(M.cnt.techs).length;
+  return '<section class="card"><div class="eb">TEKNİK AKADEMİSİ</div><div class="ttl">Nasıl çalışacağını öğren</div><div class="mu sm">Bir tekniği seç, "Dene"ye bas: tur o tekniğe göre ayarlanır. İlk denemen +40 XP. Denenen: <b>' + tried + '/' + TECHS.length + '</b></div></section>' +
+    chipsSet('acFilter', [['mine', 'Benim alanım'], ['all', 'Tümü'], ['SAY', 'Sayısal'], ['SOZ', 'Sözel'], ['EA', 'EA'], ['DIL', 'Dil']], f) +
+    list.map(t => '<section class="card">' + techMini(t) + '<details style="margin-top:10px"><summary class="mu sm" style="font-weight:800">Nasıl uygulanır?</summary><p class="sm" style="margin:8px 0">' + esc(t.why) + '</p><ol class="steps">' + t.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol><div class="mu xs" style="margin-top:8px">Uygun: ' + t.f.map(x => x === 'all' ? 'herkes' : FIELDS[x].n).join(', ') + '</div></details></section>').join('');
+}
+
+/* ---------- BEN: istatistik, rozet, ayarlar ---------- */
+function vMe(){
+  const tabs = seg('meTab', [['stats', '📊 İstatistik'], ['badges', '🏅 Rozetler'], ['settings', '⚙️ Ayarlar']], ui.meTab);
+  return tabs + (ui.meTab === 'stats' ? vStats() : ui.meTab === 'badges' ? vBadges() : vSettings());
+}
+function periodStats(p){
+  const now = Date.now(), from = p === 'today' ? sod(now) : p === 'week' ? sow(now) : 0;
+  const rs = R.filter(r => valid(r) && r.ts >= from);
+  const ms = rs.filter(r => r.mod === 'mac'); const qrs = rs.filter(r => r.mod === 'mac' || r.mod === 'deneme');
+  const totQ = qrs.reduce((a, r) => a + r.soru, 0), totN = qrs.reduce((a, r) => a + r.net, 0);
+  return {min:rs.reduce((a, r) => a + r.sureDk, 0), solved:qrs.reduce((a, r) => a + solved(r), 0), matches:ms.length, avgNet:ms.length ? r1(ms.reduce((a, r) => a + r.net, 0) / ms.length) : null, pct:totQ ? Math.round(totN / totQ * 100) : null, pomos:rs.filter(r => r.mod === 'pomodoro' && r.tam).length, xp:rs.reduce((a, r) => a + r.xp, 0)};
+}
+function weakLessons(){
+  const since = Date.now() - 60 * DAY, out = [];
+  for (const l of allLessons()){
+    const es = lessonEntries(l.exam, l.name).filter(e => e.ts >= since);
+    if (es.length){ const q = es.reduce((a, e) => a + e.soru, 0), n = es.reduce((a, e) => a + e.net, 0); out.push({...l, pct:Math.round(n / q * 100), reason:'Başarı oranın %' + Math.round(n / q * 100) + ' (son 60 gün, ' + es.length + ' kayıt)'}); }
+  }
+  out.sort((a, b) => a.pct - b.pct);
+  if (out.length) return out.slice(0, 3);
+  const all = allLessons(); const l = all[hashStr(todayKey()) % all.length];
+  return R.length ? [] : [{...l, pct:null, reason:'Henüz veri yok. İlk maçınla başla!'}];
+}
+function vStats(){
+  const s = periodStats(ui.stPeriod);
+  const keys = allLessons().filter(l => lessonEntries(l.exam, l.name).length);
+  if (!ui.stLesson || !keys.find(k => lname(k.exam, k.name) === ui.stLesson)) ui.stLesson = keys[0] ? lname(keys[0].exam, keys[0].name) : null;
+  const sel = keys.find(k => lname(k.exam, k.name) === ui.stLesson);
+  const weak = weakLessons().filter(w => w.pct != null);
+  const errs = R.filter(r => valid(r) && r.hata).reduce((a, r) => { a.b += r.hata.b || 0; a.i += r.hata.i || 0; a.d += r.hata.d || 0; return a; }, {b:0, i:0, d:0});
+  const et = errs.b + errs.i + errs.d;
+  return seg('stPeriod', [['today', 'Bugün'], ['week', 'Bu hafta'], ['all', 'Tümü']], ui.stPeriod) +
+    '<div class="g4 st4"><div><div class="v">' + fmtMin(s.min) + '</div><div class="k">toplam süre</div></div><div><div class="v">' + s.solved + '</div><div class="k">çözülen soru</div></div><div><div class="v">' + (s.avgNet ?? '–') + '</div><div class="k">ort. net (maç)</div></div><div><div class="v">' + (s.pct == null ? '–' : '%' + s.pct) + '</div><div class="k">başarı oranı</div></div><div><div class="v">' + s.pomos + '</div><div class="k">🍅 pomodoro</div></div><div><div class="v">' + s.xp + '</div><div class="k">kazanılan XP</div></div></div>' +
+    '<section class="card"><div class="ch"><h3>📈 Net gidişatı</h3>' + (sel ? seg('stMetric', [['net', 'Net'], ['pct', '%']], ui.stMetric) : '') + '</div>' +
+    (sel ? '<select class="inp" data-chg="stLesson">' + keys.map(k => '<option' + (lname(k.exam, k.name) === ui.stLesson ? ' selected' : '') + '>' + esc(lname(k.exam, k.name)) + '</option>').join('') + '</select><div style="margin-top:10px">' + lineChart(lessonEntries(sel.exam, sel.name).slice(-20), ui.stMetric) + '</div>' : '<div class="empty">Grafik için önce birkaç maç yap.</div>') + '</section>' +
+    '<section class="card"><h3>⏰ En verimli saatlerin</h3>' + hourChart() + '</section>' +
+    '<section class="card"><h3>🧱 En zayıf derslerin</h3>' + (weak.length ? '<div class="list">' + weak.map((w, i) => '<div class="li"><div class="ic">' + ['🥶', '😬', '😐'][i] + '</div><div class="t"><b>' + esc(lname(w.exam, w.name)) + '</b><div class="mu xs">' + w.reason + '</div></div><button class="btn s" data-act="quickLesson" data-e="' + w.exam + '" data-l="' + esc(w.name) + '">Maç</button></div>').join('') + '</div><div class="hint">💡 Bugün şuna odaklan: <b>' + esc(lname(weak[0].exam, weak[0].name)) + '</b></div>' : '<div class="empty">Veri birikince burada görünür.</div>') + '</section>' +
+    (et ? '<section class="card"><h3>🩺 Hata analizi</h3>' + [['b', 'Bilgi eksiği', '#ff5d6c'], ['i', 'İşlem hatası', '#ffd166'], ['d', 'Dikkat hatası', '#5aa9ff']].map(([k, n, c]) => '<div style="margin:6px 0"><div class="row sm"><b style="flex:1">' + n + '</b><span>' + errs[k] + ' (%' + Math.round(errs[k] / et * 100) + ')</span></div><div class="bar"><i style="width:' + (errs[k] / et * 100) + '%;background:' + c + '"></i></div></div>').join('') + '</section>' : '') +
+    '<section class="card"><h3>🗓️ Çalışma takvimi</h3>' + heatmap() + '</section>' + recentList(() => true, 'Son kayıtlar');
+}
+function lineChart(pts, metric){
+  if (pts.length < 2) return '<div class="empty">Bu dersten en az 2 kayıt gerekli.</div>';
+  const W = 330, H = 170, L = 34, Rr = 10, T = 12, B = 26;
+  const vals = pts.map(p => metric === 'pct' ? p.net / p.soru * 100 : p.net);
+  let mx = metric === 'pct' ? 100 : Math.max(5, Math.ceil(Math.max(...vals) * 1.15)); let mn = Math.min(0, Math.floor(Math.min(...vals)));
+  const x = i => L + i * (W - L - Rr) / (pts.length - 1), y = v => T + (mx - v) / (mx - mn) * (H - T - B);
+  let g = ''; for (let k = 0; k <= 4; k++){ const v = mn + (mx - mn) * k / 4; g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#222c40"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" fill="#8b97ad" font-size="10" text-anchor="end">' + Math.round(v) + '</text>'; }
+  const path = vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  const area = path + ' L' + x(vals.length - 1) + ' ' + y(mn) + ' L' + x(0) + ' ' + y(mn) + ' Z';
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Net grafiği"><defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a45" stop-opacity=".35"/><stop offset="1" stop-color="#ff7a45" stop-opacity="0"/></linearGradient></defs>' + g +
+    '<path d="' + area + '" fill="url(#lg1)"/><path d="' + path + '" fill="none" stroke="#ff9d5c" stroke-width="2.5" stroke-linejoin="round"/>' +
+    vals.map((v, i) => '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3.5" fill="#ffd166"><title>' + shortDate(pts[i].ts) + ': ' + r1(v) + '</title></circle>').join('') +
+    '<text x="' + L + '" y="' + (H - 6) + '" fill="#8b97ad" font-size="10">' + shortDate(pts[0].ts) + '</text><text x="' + (W - Rr) + '" y="' + (H - 6) + '" fill="#8b97ad" font-size="10" text-anchor="end">' + shortDate(pts[pts.length - 1].ts) + '</text>' +
+    '<text x="' + x(vals.length - 1) + '" y="' + (y(vals[vals.length - 1]) - 8) + '" fill="#ffd166" font-size="11" font-weight="800" text-anchor="end">' + r1(vals[vals.length - 1]) + '</text></svg>';
+}
+function hourChart(){
+  const sl = [0, 0, 0, 0, 0, 0].map(() => ({n:0, q:0, c:0}));
+  for (const r of studyRecs()) if (r.mod === 'mac' && r.soru){ const s = sl[Math.floor(new Date(r.startTs || r.ts).getHours() / 4)]; s.n += r.net; s.q += r.soru; s.c++; }
+  const pc = sl.map(s => s.q ? s.n / s.q * 100 : null); const valid2 = pc.filter(v => v != null);
+  if (!valid2.length) return '<div class="empty">Maç yaptıkça hangi saatlerde daha iyi olduğunu göreceksin.</div>';
+  const best = pc.indexOf(Math.max(...valid2)); const labels = ['00–04', '04–08', '08–12', '12–16', '16–20', '20–24'];
+  return '<div class="hbars">' + pc.map((v, i) => '<div class="' + (i === best ? 'best' : '') + '"><span>' + (v == null ? '' : '%' + Math.round(v)) + '</span><i style="height:' + (v == null ? 0 : Math.max(4, v)) + '%"></i>' + labels[i] + '</div>').join('') + '</div><div class="hint">🏅 En verimli dilimin: <b>' + labels[best] + '</b> (başarı %' + Math.round(pc[best]) + ')</div>';
+}
+function heatmap(){
+  const weeks = 17, cell = 16, gap = 3, map = {};
+  for (const r of studyRecs()){ const k = dk(r.ts); map[k] = (map[k] || 0) + r.sureDk; }
+  const start = sow(Date.now()) - (weeks - 1) * WEEK; const today = todayKey(); let s = '';
+  for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++){
+    const dt = new Date(start); dt.setDate(dt.getDate() + w * 7 + d); const k = dk(dt.getTime()); if (k > today) continue;
+    const m = map[k] || 0; const c = m === 0 ? '#161d2a' : m < 30 ? 'rgba(255,122,69,.3)' : m < 60 ? 'rgba(255,122,69,.55)' : m < 120 ? 'rgba(255,122,69,.8)' : '#ffb36b';
+    s += '<rect x="' + (24 + w * (cell + gap)) + '" y="' + (d * (cell + gap)) + '" width="' + cell + '" height="' + cell + '" rx="4" fill="' + c + '"' + (k === today ? ' stroke="#fff" stroke-width="1.5"' : '') + '><title>' + k + ': ' + Math.round(m) + ' dk</title></rect>';
+  }
+  const lab = ['Pt', '', 'Ça', '', 'Cu', '', 'Pz'].map((l, i) => '<text x="0" y="' + (i * (cell + gap) + 12) + '" fill="#8b97ad" font-size="10">' + l + '</text>').join('');
+  return '<svg viewBox="0 0 ' + (24 + weeks * (cell + gap)) + ' ' + (7 * (cell + gap)) + '" width="100%">' + lab + s + '</svg><div class="row xs mu" style="justify-content:flex-end;margin-top:6px;gap:6px">az <span style="width:12px;height:12px;border-radius:3px;background:#161d2a;display:inline-block"></span><span style="width:12px;height:12px;border-radius:3px;background:rgba(255,122,69,.3);display:inline-block"></span><span style="width:12px;height:12px;border-radius:3px;background:rgba(255,122,69,.8);display:inline-block"></span><span style="width:12px;height:12px;border-radius:3px;background:#ffb36b;display:inline-block"></span> 2 sa+</div>';
+}
+function vBadges(){
+  const c = achCtx(); const got = ACH.filter(a => M.ach[a.id]).length;
+  return '<section class="card"><div class="ch"><h3>🏅 Rozetler</h3><span class="pill gold">' + got + '/' + ACH.length + '</span></div><div class="bdg">' +
+    ACH.map(a => { const on = !!M.ach[a.id]; const p = !on && a.p ? a.p(c) : null; return '<div class="bd ' + (on ? 'on' : 'lk') + '" data-act="badge" data-v="' + a.id + '"><div class="e">' + (on ? a.e : '🔒') + '</div><div class="n">' + a.n + '</div>' + (p ? '<div class="bar"><i style="width:' + Math.min(100, p[0] / p[1] * 100) + '%;background:var(--gd)"></i></div>' : '') + '</div>'; }).join('') + '</div></section>';
+}
+function vSettings(){
+  const sw = (k, on) => '<button class="sw ' + (on ? 'on' : '') + '" data-act="togS" data-k="' + k + '" aria-label="' + k + '"></button>';
+  return '<section class="card"><h3>👤 Profil</h3><div class="lbl">KULLANICI ADI</div><div class="row"><input class="inp" id="pName" value="' + esc(P.name) + '" maxlength="20" placeholder="Adın"><button class="btn s pr" data-act="saveName">Kaydet</button></div>' +
+    '<div class="lbl">AVATAR</div><div class="chips">' + AVATARS.map(a => '<button class="cp ' + (P.avatar === a ? 'on' : '') + '" style="font-size:22px;padding:6px 10px" data-act="setAva" data-v="' + a + '">' + a + '</button>').join('') + '</div></section>' +
+    '<section class="card"><h3>🎓 Alan</h3><div class="mu sm" style="margin-bottom:8px">Alanına ait olmayan AYT dersleri gizlenir.</div>' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (S.field === k ? 'on' : '') + '" style="margin:0 6px 6px 0" data-act="setS" data-k="field" data-v="' + k + '">' + f.n + '</button>').join('') + '</section>' +
+    '<section class="card"><h3>🎮 Oyun ve zorluk</h3>' +
+     '<div class="set"><div><b>Oyun süresi oranı</b><div class="mu xs">1 saat çalışma = ' + S.ratio + ' dk oyun</div></div></div>' + stepper('ratio', S.ratio, 5, 60, 5, 's') +
+     '<div class="lbl">MOD</div>' + seg('difficulty', [['normal', 'Normal'], ['hardcore', '💀 Hardcore']], S.difficulty).replace(/data-act="set"/g, 'data-act="setS"') +
+     '<div class="mu xs" style="margin-top:6px">' + (S.difficulty === 'hardcore' ? 'Canlar biterse 300 XP gider (seviye düşebilir) ve oyun bankan sıfırlanır.' : 'Canlar biterse 100 XP gider ama seviyen düşmez.') + ' Çalışmadığın her gün 1 can gider; sözünü tuttuğun gün 1 can geri gelir.</div>' +
+     '<div class="lbl">KOÇUN SESİ</div>' + seg('tone', [['tatli', '🙂 Tatlı'], ['sert', '😤 Sert'], ['acimasiz', '🔥 Acımasız']], S.tone).replace(/data-act="set"/g, 'data-act="setS"') + '<div class="hint">"' + esc(line('idle')) + '"</div></section>' +
+    '<section class="card"><h3>⏱ Varsayılanlar</h3><div class="lbl">MAÇ SORU SAYISI</div>' + stepper('matchQ', S.matchQ, 1, 120, 1, 's') + '<div class="lbl">MAÇ SÜRESİ (dk)</div>' + stepper('matchMin', S.matchMin, 1, 240, 1, 's') + '<div class="lbl">MOLA SÜRESİ (dk)</div>' + stepper('breakMin', S.breakMin, 1, 20, 1, 's') + '</section>' +
+    '<section class="card"><h3>🔔 Ses ve bildirim</h3><div class="set"><b>Ses</b>' + sw('sound', S.sound) + '</div><div class="set"><b>Titreşim</b>' + sw('vibrate', S.vibrate) + '</div><div class="set"><div><b>Bildirimler</b><div class="mu xs">Süre dolunca bildirim gönderir (uygulama arka planda açıksa).</div></div>' + sw('notify', S.notify) + '</div><button class="btn s w" style="margin-top:8px" data-act="testSound">🔊 Sesi dene</button></section>' +
+    '<section class="card"><h3>💾 Veri ve yedek</h3><div class="mu sm">Veriler sadece bu cihazda saklanır. Telefon değiştirmeden ya da tarayıcıyı temizlemeden önce yedek al.</div><div class="g2" style="margin-top:10px"><button class="btn" data-act="export">📤 Dışa aktar</button><button class="btn" data-act="import">📥 İçe aktar</button></div><div class="mu xs" style="margin-top:8px">' + R.length + ' kayıt</div></section>' +
+    '<section class="card"><h3>📲 Telefona kur</h3><div class="sm"><b>Android (Chrome):</b> sağ üstteki ⋮ menüsü → <b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>.<br><b>iPhone (Safari):</b> Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</div>' + (isStandalone() ? '<div class="ok sm" style="margin-top:8px;font-weight:800">✓ Uygulama olarak çalışıyor</div>' : '<button class="btn pr w" style="margin-top:10px" data-act="install">📲 Şimdi kur</button>') + '</section>' +
+    '<section class="card"><h3>⚠️ Tehlikeli bölge</h3><button class="btn dg w" data-act="reset">Tüm verileri sıfırla</button></section>' +
+    '<div class="mu xs" style="text-align:center">YKS Arena v' + VER + '</div>';
+}
+/* =========================================================
+   ARENA, SAYAÇLAR, AKSİYONLAR, BAŞLATMA
+   ========================================================= */
+const RC = 2 * Math.PI * 100;
+function ringSvg(id, col){ return '<svg viewBox="0 0 240 240"><circle class="bg" cx="120" cy="120" r="100"/><circle id="' + id + '" class="fg" cx="120" cy="120" r="100" stroke="' + col + '" stroke-dasharray="' + RC.toFixed(2) + '" stroke-dashoffset="0" transform="rotate(-90 120 120)"/></svg>'; }
+const elapsedOf = (s, start = s.startTs) => (s.pauseStart || Date.now()) - start - (s.pausedMs || 0);
+
+/* ---------- ses, titreşim, bildirim, uyku engeli ---------- */
+let actx = null;
+function ensureAudio(){ try { if (!actx){ const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); } if (actx && actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function tone(seq, type = 'square', vol = .2){ if (!S.sound || !actx) return; try { let t = actx.currentTime + .02; for (const [f, d] of seq){ if (f){ const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + .03); } t += d; } } catch (e) {} }
+function vib(p){ if (S.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} }
+function alarm(){ tone([[880, .14], [0, .07], [880, .14], [0, .07], [1320, .32], [0, .2], [880, .14], [0, .07], [880, .14], [0, .07], [1320, .4]]); vib([300, 120, 300, 120, 600]); }
+const chime = () => tone([[660, .08], [880, .08], [1100, .16]], 'triangle', .18);
+const fanfare = () => tone([[523, .1], [659, .1], [784, .1], [1046, .3]], 'triangle', .22);
+let notifT = null;
+function schedNotify(at, title, body){ clearTimeout(notifT); if (!S.notify || !('Notification' in window) || Notification.permission !== 'granted') return; notifT = setTimeout(() => { if (document.hidden) try { new Notification(title, {body, icon:'icon-192.png'}); } catch (e) {} }, Math.max(0, at - Date.now())); }
+let wake = null;
+async function keepAwake(on){ try { if (on && !wake && 'wakeLock' in navigator && !document.hidden){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } else if (!on && wake){ await wake.release(); wake = null; } } catch (e) {} }
+
+/* ---------- toast, modal, efektler ---------- */
+function toast(msg, type = ''){ const el = document.createElement('div'); el.className = 'toast ' + type; el.textContent = msg; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3300); }
+let mBtns = [];
+function openModal({title, body = '', buttons = [{l:'Tamam', c:'pr'}], dismiss = true}){
+  mBtns = buttons;
+  $('#modal').innerHTML = '<div class="mbg" id="mbg"' + (dismiss ? ' data-act="mclose"' : '') + '><div class="mdl" role="dialog" aria-modal="true">' + (title ? '<h2>' + title + '</h2>' : '') + '<div>' + body + '</div><div class="mbtns">' + buttons.map((b, i) => '<button class="btn ' + (b.c || '') + '" data-act="mbtn" data-i="' + i + '">' + b.l + '</button>').join('') + '</div></div></div>';
+}
+const closeModal = () => { $('#modal').innerHTML = ''; mBtns = []; };
+function ask(msg, ok = 'Evet', danger){ return new Promise(res => openModal({title:'Emin misin?', body:'<p>' + msg + '</p>', buttons:[{l:ok, c:danger ? 'dg' : 'pr', f:() => res(true)}, {l:'Vazgeç', c:'gh', f:() => res(false)}], dismiss:false})); }
+function floatXP(n){ const el = document.createElement('div'); el.className = 'fxp'; el.textContent = (n >= 0 ? '+' : '') + n + ' XP'; $('#fx').appendChild(el); setTimeout(() => el.remove(), 1900); }
+function confetti(n = 46){ const cols = ['#ff7a45', '#ffd166', '#3ddc97', '#5aa9ff', '#a78bfa', '#ff5d6c']; for (let i = 0; i < n; i++){ const el = document.createElement('i'); el.className = 'cf'; el.style.left = Math.random() * 100 + 'vw'; el.style.background = cols[i % cols.length]; el.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); el.style.setProperty('--rt', (Math.random() * 900 - 450) + 'deg'); el.style.animationDelay = Math.random() * .4 + 's'; $('#fx').appendChild(el); setTimeout(() => el.remove(), 3000); } }
+function bigText(t){ const el = document.createElement('div'); el.className = 'rec'; el.textContent = t; $('#fx').appendChild(el); setTimeout(() => el.remove(), 2700); }
+function shake(){ const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
+function playFx(sum){
+  if (!sum) return;
+  if (sum.total) floatXP(sum.total); chime();
+  let d = 600;
+  if (sum.record){ setTimeout(() => { bigText('YENİ REKOR!'); confetti(); fanfare(); vib([80, 50, 80, 50, 200]); }, 400); d += 1800; }
+  if (sum.boss){ setTimeout(() => { bigText('BOSS YIKILDI!'); confetti(70); fanfare(); }, d); d += 1800; }
+  if (sum.pledgeHit) setTimeout(() => toast('🤝 Sözünü tuttun! +' + sum.pledgeHit + ' XP · oyun bankası açıldı', 'gold'), d);
+  sum.quests.forEach((q, i) => setTimeout(() => toast('📜 Görev tamam: ' + q.text + ' +' + q.xp + ' XP', 'ok'), d + 300 + i * 700));
+  sum.badges.forEach((b, i) => setTimeout(() => { toast(b.e + ' Rozet kazandın: ' + b.n + ' +30 XP', 'gold'); confetti(24); }, d + 600 + i * 900));
+  if (sum.levelUp) setTimeout(() => { const li = levelInfo(M.xp); confetti(80); fanfare(); openModal({title:'⬆️ SEVİYE ATLADIN!', body:'<div style="text-align:center"><div class="lvb pop" style="margin:10px auto;width:90px;height:90px;font-size:40px">' + li.lv + '</div><div class="ttl">' + li.title + '</div><p class="mu">' + esc(line('praise')) + '</p></div>', buttons:[{l:'Devam!', c:'pr'}]}); }, d + 1200);
+}
+function summaryHtml(sum){
+  if (!sum) return '';
+  return '<section class="card"><div class="ch"><h3>' + esc(sum.title || 'Sonuç') + '</h3>' + (sum.rec && sum.rec.net != null && sum.rec.mod !== 'odak' && sum.rec.mod !== 'pomodoro' ? '<span class="pill">' + sum.rec.net + ' net</span>' : '') + '</div>' +
+    (sum.stat ? '<div class="mu sm" style="margin-bottom:8px">' + esc(sum.stat) + '</div>' : '') +
+    (sum.sus ? '<div class="warn">⚠️ Bu kayıt gerçekçi görünmediği için XP ve oyun süresi verilmedi.</div>' : sum.lines.map(l => '<div class="xpl"><span>' + esc(l.l) + '</span><b class="' + (l.xp < 0 ? 'bad' : 'gold') + '">' + (l.xp >= 0 ? '+' : '') + l.xp + '</b></div>').join('') + '<div class="xpt"><span>Toplam</span><span class="gold">+' + sum.total + ' XP</span></div>') +
+    (sum.bankMin > 0 ? '<div class="mu sm" style="margin-top:6px">🎮 Oyun bankasına +' + r1(sum.bankMin) + ' dk eklendi</div>' : '') +
+    (sum.record ? '<div class="hint gold">🏆 Kişisel rekor kırıldı!</div>' : '') +
+    (sum.badges.length ? '<div class="hint">' + sum.badges.map(b => b.e + ' ' + b.n).join(' · ') + '</div>' : '') + '</section>';
+}
+
+/* ---------- OVERLAY yönetimi ---------- */
+function showOv(id){ ['ovArena', 'ovBreak', 'ovPlay'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); document.body.style.overflow = id ? 'hidden' : ''; }
+function renderOverlays(){
+  if (SES){ showOv('ovArena'); renderArena(); keepAwake(true); }
+  else if (BRK){ showOv('ovBreak'); renderBreak(); }
+  else if (PLY){ showOv('ovPlay'); renderPlay(); }
+  else { showOv(null); keepAwake(false); }
+  updateOverlays();
+}
+function saveSes(){ Data.saveActive('session', SES); }
+
+function renderArena(){
+  const s = SES, el = $('#ovArena');
+  const head = '<div class="atop"><div class="t">' + ({match:'⚔️ Soru Maçı', focus:'🎯 Odak Turu', pomo:'🍅 Pomodoro'}[s.type]) + '</div><span class="tag">' + esc(s.exam + ' ' + s.lesson) + '</span></div>' + (s.topic ? '<div class="mu sm" style="text-align:center">' + esc(s.topic) + '</div>' : '');
+  const tech = s.tech ? TECHS.find(t => t.id === s.tech) : null;
+  const techBox = tech ? '<details class="card"' + (s.type === 'match' ? '' : ' open') + '><summary><b>' + tech.e + ' ' + tech.n + '</b> <span class="mu xs">adımlar</span></summary><ol class="steps" style="margin-top:8px">' + tech.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '';
+  if (s.type === 'match' && s.phase === 'entry'){ el.innerHTML = '<div class="in">' + head + entryHtml(s) + '</div>'; updateEntry(); return; }
+  if (s.type === 'match'){
+    el.innerHTML = '<div class="in">' + head + '<div class="ring">' + ringSvg('rg', '#ff7a45') + '<div class="c"><div class="time" id="aT">--:--</div><div class="sub">kalan süre · ' + s.q + ' soru</div></div></div><div class="pace" id="aP"></div>' + techBox +
+      '<button class="btn pr mega" data-act="finishMatch">🏁 BİTİR</button><button class="btn gh s" data-act="cancelSes">Vazgeç (kaydetme)</button></div>';
+    return;
+  }
+  const kal = s.kalkan ? '<div class="pill" id="aK" style="align-self:center">' + (s.shieldBroken ? '💔 Kalkan kırıldı' : '🛡️ Kalkan aktif') + '</div>' : '';
+  if (s.type === 'focus'){
+    el.innerHTML = '<div class="in">' + head + kal + '<div class="ring">' + ringSvg('rg', '#3ddc97') + '<div class="c"><div class="time" id="aT">00:00</div><div class="sub" id="aS"></div></div></div><div class="pace" id="aP"></div>' + techBox +
+      '<div class="g2"><button class="btn" data-act="pauseSes">' + (s.pauseStart ? '▶ Devam' : '⏸ Duraklat') + '</button><button class="btn gr" data-act="finishFocus">🏁 Bitir</button></div>' + ambientBtn() + '<button class="btn gh s" data-act="cancelSes">Vazgeç (kaydetme)</button></div>';
+    return;
+  }
+  // pomodoro
+  const ph = s.phase, isWork = ph === 'work';
+  const col = isWork ? '#ff7a45' : ph === 'ready' ? '#ffd166' : '#5aa9ff';
+  let cur = s.done % s.rounds; if (cur === 0 && s.done > 0 && ph !== 'work') cur = s.rounds;
+  const dots = Array.from({length:s.rounds}, (_, i) => i < cur ? '🍅' : '⚪').join(' ');
+  el.innerHTML = '<div class="in">' + head + kal + '<div style="text-align:center;font-size:20px;letter-spacing:4px">' + dots + '</div><div class="bigmsg" style="font-size:22px">' + ({work:'🔥 ODAK', short:'☕ KISA MOLA', long:'🛋️ UZUN MOLA', ready:'⏭ SIRADAKİ 🍅 HAZIR'}[ph]) + '</div>' +
+    '<div class="ring">' + ringSvg('rg', col) + '<div class="c"><div class="time" id="aT">--:--</div><div class="sub" id="aS"></div></div></div>' + (isWork ? techBox : ph === 'ready' ? '' : '<div class="pace">📱 Telefon serbest. Kalk, su iç, gözlerini dinlendir.</div>') +
+    (ph === 'ready' ? '<button class="btn pr mega" data-act="pomoNext">🍅 SONRAKİ POMODORO</button>' : '<div class="g2"><button class="btn" data-act="pauseSes">' + (s.pauseStart ? '▶ Devam' : '⏸ Duraklat') + '</button>' + (isWork ? '<button class="btn" data-act="pomoSkip">⏭ Molaya geç</button>' : '<button class="btn" data-act="pomoSkip">⏭ Molayı atla</button>') + '</div>') +
+    '<div class="mu sm" style="text-align:center">Bu oturumda: <b>' + s.done + ' 🍅</b> · <b class="gold">+' + (s.xp || 0) + ' XP</b></div>' + (isWork ? ambientBtn() : '') + '<button class="btn gr" data-act="finishPomo">🏁 Oturumu bitir</button></div>';
+}
+function entryHtml(s){
+  return '<div class="bigmsg">' + (s.timeUp ? '⏰ SÜRE DOLDU!' : '🏁 MAÇ BİTTİ') + '</div><div class="mu sm" style="text-align:center">' + s.q + ' soru · ' + fmtClock(Math.min(s.durMs, s.endTs - s.startTs)) + ' sürdü</div>' +
+    '<section class="card"><div class="ent"><div class="n ok">✅ Doğru</div>' + entStep('d', s.d) + '</div><div class="ent"><div class="n bad">❌ Yanlış</div>' + entStep('y', s.y) + '</div><div class="ent"><div class="n mu">⚪ Boş</div><div class="v num" id="eB" style="text-align:center;font-size:28px;font-weight:900">0</div></div></section>' +
+    '<section class="card" id="eErr"><h3>🩺 Yanlışların nedeni <span class="mu xs">(isteğe bağlı)</span></h3>' + [['hb', 'Bilgi eksiği'], ['hi', 'İşlem hatası'], ['hd', 'Dikkat hatası']].map(([k, n]) => '<div class="ent"><div class="n sm">' + n + '</div>' + entStep(k, s[k] || 0) + '</div>').join('') + '</section>' +
+    '<div class="netbig">Net<b id="eN">0</b></div><div id="eX"></div><div id="eW"></div><button class="btn pr mega" data-act="saveMatch" id="eSave">💾 KAYDET</button><button class="btn gh s" data-act="cancelSes">Kaydetmeden çık</button>';
+}
+function entStep(k, v){ return '<div class="stp"><button data-act="entStep" data-k="' + k + '" data-d="-1">−</button><input class="v num" type="number" inputmode="numeric" min="0" value="' + (v || 0) + '" data-inp="ent" data-k="' + k + '" id="e-' + k + '"><button data-act="entStep" data-k="' + k + '" data-d="1">+</button></div>'; }
+function updateEntry(){
+  const s = SES; if (!s || s.phase !== 'entry') return;
+  const d = int(s.d), y = int(s.y); const over = d + y > s.q; const c = calcMatch(s, d, y);
+  $('#eB').textContent = over ? '!' : c.b; $('#eN').textContent = c.net;
+  $('#eErr').classList.toggle('hidden', y === 0);
+  const herr = int(s.hb) + int(s.hi) + int(s.hd);
+  let w = ''; if (over) w = 'Doğru + yanlış, soru sayısını (' + s.q + ') geçemez.'; else if (herr > y) w = 'Hata nedenlerinin toplamı yanlış sayısını geçemez.'; else if (c.sus) w = 'Soru başı ' + r1(c.secPer) + ' sn gerçekçi değil. Bu kayıt XP vermez.';
+  $('#eW').innerHTML = w ? '<div class="warn">⚠️ ' + w + '</div>' : '';
+  $('#eX').innerHTML = over || c.sus ? '' : '<div class="mu sm" style="text-align:center">Tahmini: <b class="gold">' + Math.round(c.lines.reduce((a, l) => a + l.xp, 0)) + ' XP</b>' + (c.isRec ? ' · 🏆 rekor!' : '') + '</div>';
+  $('#eSave').disabled = over || herr > y;
+}
+function renderBreak(){
+  const b = BRK;
+  $('#ovBreak').innerHTML = '<div class="in"><div class="eb" style="text-align:center">MOLA</div>' + (b.done ? '<div class="bigmsg pop">⚔️ Sıradaki maç hazır!</div><div class="mu" style="text-align:center">' + esc(line('idle')) + '</div><button class="btn pr mega" data-act="brkMatch">⚔️ MAÇA BAŞLA</button><div class="g2"><button class="btn" data-act="brkFocus">🎯 Odak</button><button class="btn" data-act="brkHome">🏠 Ana sayfa</button></div>' :
+    '<div class="ring">' + ringSvg('rg', '#5aa9ff') + '<div class="c"><div class="time" id="bT">05:00</div><div class="sub">mola</div></div></div><div class="bigmsg">📱 Telefon serbest!</div><div class="mu" style="text-align:center">Kalk, su iç, gözlerini dinlendir. Bitince seni çağıracağım.</div><button class="btn" data-act="skipBreak">Molayı atla →</button>') + summaryHtml(b.summary) + '</div>';
+}
+function renderPlay(){
+  $('#ovPlay').innerHTML = '<div class="in"><div class="eb" style="text-align:center">OYUN ZAMANI</div><div class="ring">' + ringSvg('rg', '#3ddc97') + '<div class="c"><div class="time" id="pT">--:--</div><div class="sub">bankadan düşüyor</div></div></div><div class="bigmsg">🎮 Hak ettin, iyi eğlenceler!</div><div class="mu" style="text-align:center">Süre bitince alarm çalar. Erken bitirirsen kalan süre bankada kalır.</div><button class="btn gr mega" data-act="stopPlay">⏹ Oyunu bitir</button></div>';
+}
+function setRing(frac){ const r = $('#rg'); if (r) r.setAttribute('stroke-dashoffset', (RC * (1 - clamp(frac, 0, 1))).toFixed(1)); }
+
+/* ---------- saat döngüsü (zaman damgasından hesap) ---------- */
+function updateOverlays(){
+  const now = Date.now();
+  if (SES){
+    const s = SES;
+    if (s.type === 'match' && s.phase === 'run'){
+      const el = now - s.startTs, rem = s.durMs - el;
+      if (rem <= 0){ s.phase = 'entry'; s.endTs = s.startTs + s.durMs; s.timeUp = true; s.d = s.d || 0; s.y = s.y || 0; saveSes(); alarm(); renderArena(); return; }
+      const t = $('#aT'); if (t) t.textContent = fmtClock(rem, true); setRing(rem / s.durMs);
+      const per = s.durMs / s.q; const p = $('#aP'); if (p) p.innerHTML = 'Hedef tempo: soru başı <b>' + fmtClock(per) + '</b> · şu an <b>' + Math.min(s.q, Math.floor(el / per) + 1) + '. soruda</b> olmalısın';
+    } else if (s.type === 'focus'){
+      const el = elapsedOf(s);
+      const t = $('#aT'); if (t){ t.textContent = fmtClock(el); t.classList.toggle('paused', !!s.pauseStart); }
+      const tg = s.targetMs; setRing(tg ? el / tg : (el % (25 * MIN)) / (25 * MIN));
+      const sub = $('#aS'); if (sub) sub.textContent = s.pauseStart ? 'DURAKLATILDI' : tg ? (el >= tg ? 'hedef tamam! +' + fmtClock(el - tg) : 'hedef ' + fmtClock(tg)) : 'serbest tur';
+      const p = $('#aP'); if (p) p.innerHTML = 'Şu ana kadar <b class="gold">+' + Math.floor(el / MIN) * 2 + ' XP</b>' + (el < 25 * MIN ? ' · kesintisiz bonusa ' + Math.ceil((25 * MIN - el) / MIN) + ' dk' : ' · 🧱 bonus aktif');
+      if (tg && !s.alarmed && !s.pauseStart && el >= tg){ s.alarmed = true; saveSes(); alarm(); toast('🎯 Hedef süre tamam! İstersen devam et, istersen bitir.', 'ok'); }
+    } else if (s.type === 'pomo'){
+      if (s.phase === 'ready'){ const t = $('#aT'); if (t) t.textContent = '▶'; setRing(1); const sub = $('#aS'); if (sub) sub.textContent = 'başlamak için dokun'; }
+      else {
+        const dur = phaseDur(s), el = elapsedOf(s, s.phaseStart), rem = dur - el;
+        if (rem <= 0 && !s.pauseStart){ pomoAdvance(s.phaseStart + dur + (s.pausedMs || 0)); return; }
+        const t = $('#aT'); if (t){ t.textContent = fmtClock(rem, true); t.classList.toggle('paused', !!s.pauseStart); } setRing(rem / dur);
+        const sub = $('#aS'); if (sub) sub.textContent = s.pauseStart ? 'DURAKLATILDI' : 'kalan süre';
+      }
+    }
+  } else if (BRK){
+    const rem = BRK.durMs - (now - BRK.startTs);
+    if (rem <= 0 && !BRK.done){ BRK.done = true; Data.saveActive('brk', BRK); alarm(); renderBreak(); return; }
+    const t = $('#bT'); if (t) t.textContent = fmtClock(rem, true); setRing(rem / BRK.durMs);
+  } else if (PLY){
+    const rem = PLY.budgetMs - (now - PLY.startTs);
+    if (rem <= 0){ endPlay(true); return; }
+    const t = $('#pT'); if (t) t.textContent = fmtClock(rem, true); setRing(rem / PLY.budgetMs);
+  }
+}
+let lastMinute = 0;
+function tick(){
+  updateOverlays();
+  const m = Math.floor(Date.now() / MIN);
+  if (m !== lastMinute){ lastMinute = m; dailyRoll(); if (bankCleanup() > 0) saveM(); if (!SES && !BRK && !PLY && !document.activeElement.matches('input,textarea,select')) render(); }
+}
+
+/* ---------- Soru Maçı ---------- */
+function startMatch(opts = {}){
+  const exam = opts.exam || ui.mExam, lesson = opts.lesson || ui.mLesson; if (!lesson){ toast('Önce bir ders seç', 'bad'); return; }
+  const q = opts.q || ui.mQ, min = opts.min || ui.mMin;
+  SES = {type:'match', exam, lesson, topic:opts.topic ?? ui.mTopic, q, durMs:min * MIN, startTs:Date.now(), phase:'run', d:0, y:0, hb:0, hi:0, hd:0, tech:opts.tech ?? ui.mTech};
+  saveSes(); ensureAudio(); tone([[440, .1], [0, .05], [440, .1], [0, .05], [880, .25]], 'square', .15); vib(80);
+  schedNotify(SES.startTs + SES.durMs, '⏰ Süre doldu!', 'Maç bitti, sonuçlarını gir.');
+  BRK = null; Data.saveActive('brk', null); renderOverlays();
+}
+async function saveMatch(){
+  const s = SES, d = int(s.d), y = int(s.y); if (d + y > s.q) return;
+  const c = calcMatch(s, d, y);
+  if (c.sus && !(await ask('Soru başı ' + r1(c.secPer) + ' sn gerçekçi görünmüyor. Kayıt "şüpheli" olarak saklanacak ve XP / oyun süresi verilmeyecek.', 'Yine de kaydet'))) return;
+  const rec = {id:uid(), tarihSaat:stamp(s.startTs), ts:s.endTs, startTs:s.startTs, mod:'mac', sinav:s.exam, ders:s.lesson, konu:s.topic || '', sureDk:r1(c.el / MIN), soru:s.q, dogru:d, yanlis:y, bos:c.b, net:c.net, xp:0, supheli:c.sus, kombo:c.mult, altin:c.golden && !c.sus, rekor:c.isRec, tech:s.tech || null};
+  if (y && (s.hb || s.hi || s.hd)) rec.hata = {b:int(s.hb), i:int(s.hi), d:int(s.hd)};
+  if (!c.sus){ if (c.isRec) M.cnt.records++; M.bests[c.key] = M.bests[c.key] == null ? c.net : Math.max(M.bests[c.key], c.net); M.combo = {count:c.count, lastEnd:rec.ts}; M.cnt.comboMax = Math.max(M.cnt.comboMax, c.mult); }
+  const sum = commit(rec, c.lines, {record:c.isRec});
+  sum.title = '⚔️ ' + s.exam + ' ' + s.lesson; sum.stat = d + ' doğru · ' + y + ' yanlış · ' + c.b + ' boş · ' + fmtMin(rec.sureDk);
+  endSession(); startBreak(sum);
+}
+function endSession(){ SES = null; saveSes(); clearTimeout(notifT); keepAwake(false); stopAmbient(); }
+function startBreak(sum){ BRK = {startTs:Date.now(), durMs:S.breakMin * MIN, summary:sum, done:false}; Data.saveActive('brk', BRK); schedNotify(BRK.startTs + BRK.durMs, '⚔️ Sıradaki maç hazır!', 'Mola bitti. Hadi bir tur daha.'); render(); renderOverlays(); playFx(sum); }
+
+/* ---------- Odak ---------- */
+function startFocus(opts = {}){
+  const exam = opts.exam || ui.fExam, lesson = opts.lesson || ui.fLesson; if (!lesson){ toast('Önce bir ders seç', 'bad'); return; }
+  const tg = (opts.min ?? ui.fPreset) * MIN;
+  SES = {type:'focus', exam, lesson, topic:opts.topic ?? ui.fTopic, targetMs:tg || 0, startTs:Date.now(), pausedMs:0, pauseStart:null, pauses:0, alarmed:false, kalkan:opts.kalkan ?? ui.fKalkan, shieldBroken:false, tech:opts.tech ?? ui.fTech, reviewId:opts.reviewId ?? ui.fReview};
+  saveSes(); ensureAudio(); chime(); if (tg) schedNotify(SES.startTs + tg, '🎯 Hedef süre tamam!', 'Odak turunu bitirebilirsin.');
+  BRK = null; Data.saveActive('brk', null); ui.fReview = null; renderOverlays();
+}
+function togglePause(){
+  const s = SES, now = Date.now();
+  if (s.pauseStart){ s.pausedMs += now - s.pauseStart; s.pauseStart = null; if (s.type === 'focus' && s.targetMs && !s.alarmed) schedNotify(s.startTs + s.pausedMs + s.targetMs, '🎯 Hedef süre tamam!', ''); if (s.type === 'pomo') schedNotify(s.phaseStart + s.pausedMs + phaseDur(s), '🍅 Süre doldu', ''); }
+  else { s.pauseStart = now; s.pauses = (s.pauses || 0) + 1; clearTimeout(notifT); }
+  saveSes(); renderArena(); updateOverlays();
+}
+async function finishFocus(){
+  const s = SES, el = elapsedOf(s), min = Math.floor(el / MIN);
+  if (min < 1){ if (await ask('1 dakikadan kısa turlar kaydedilmez. Turu bitirmek istiyor musun?', 'Bitir')){ endSession(); render(); renderOverlays(); } return; }
+  const c = calcFocus(el, s, min);
+  if (c.sus && !(await ask('4 saati aşan kesintisiz tur gerçekçi görünmüyor (sayaç açık mı kaldı?). Kayıt XP vermeyecek.', 'Yine de kaydet'))) return;
+  if (s.pauseStart){ s.pausedMs += Date.now() - s.pauseStart; s.pauseStart = null; }
+  const rec = {id:uid(), tarihSaat:stamp(s.startTs), ts:Date.now(), startTs:s.startTs, mod:'odak', sinav:s.exam, ders:s.lesson, konu:s.topic || '', sureDk:r1(el / MIN), soru:0, dogru:0, yanlis:0, bos:0, net:0, xp:0, supheli:c.sus, kesintisiz:c.unint, altin:c.golden && !c.sus, kalkan:s.kalkan ? (s.shieldBroken ? 'kirildi' : 'ok') : null, hedefDk:s.targetMs ? s.targetMs / MIN : null, tech:s.tech || null};
+  if (!c.sus){ if (c.isRec) M.cnt.records++; M.bests.odak = Math.max(M.bests.odak || 0, min); }
+  if (!c.sus && s.reviewId){ const rv = M.reviews.find(r => r.id === s.reviewId); if (rv){ rv.idx++; rv.created = rv.created; if (rv.idx >= REV_STEPS.length){ rv.done = true; M.cnt.reviewsDone++; c.lines.push({l:'🔁 Tekrar planı tamamlandı', xp:60}); } else c.lines.push({l:'🔁 Tekrar ' + rv.idx + '/4', xp:15}); } }
+  const sum = commit(rec, c.lines, {record:c.isRec});
+  sum.title = '🎯 ' + s.exam + ' ' + s.lesson; sum.stat = fmtMin(rec.sureDk) + (s.topic ? ' · ' + s.topic : '') + (c.unint ? ' · kesintisiz' : ' · ' + (s.pauses || 0) + ' duraklama');
+  const topic = s.topic, ex = s.exam, ls = s.lesson, wasReview = !!s.reviewId;
+  endSession(); startBreak(sum);
+  if (topic && !wasReview && !M.reviews.some(r => !r.done && r.topic === topic)) setTimeout(() => openModal({title:'🔁 Tekrar planına ekle?', body:'<p><b>' + esc(topic) + '</b> konusunu 1, 3, 7 ve 14 gün sonra kısa turlarla tekrar etmek ister misin? Unutmayı en çok bu engeller.</p>', buttons:[{l:'Ekle', c:'pr', f:() => { addReview(ex, ls, topic); toast('🔁 Tekrar planı oluşturuldu', 'ok'); }}, {l:'Şimdi değil', c:'gh'}]}), 2600);
+}
+
+/* ---------- Pomodoro ---------- */
+function phaseDur(s){ return (s.phase === 'work' ? s.work : s.phase === 'short' ? s.short : s.long) * MIN; }
+function startPomo(){
+  const lesson = ui.fLesson; if (!lesson){ toast('Önce bir ders seç', 'bad'); return; }
+  SES = {type:'pomo', exam:ui.fExam, lesson, topic:ui.fTopic, work:S.pomoWork, short:S.pomoShort, long:S.pomoLong, rounds:S.pomoRounds, phase:'work', phaseStart:Date.now(), startTs:Date.now(), pausedMs:0, pauseStart:null, pauses:0, done:0, xp:0, kalkan:ui.fKalkan, shieldBroken:false, tech:ui.fTech || 'pomodoro'};
+  saveSes(); ensureAudio(); chime(); schedNotify(Date.now() + S.pomoWork * MIN, '🍅 Pomodoro bitti!', 'Mola zamanı.'); BRK = null; Data.saveActive('brk', null); renderOverlays();
+}
+function pomoRecord(s, ms, full){
+  const min = Math.floor(ms / MIN); if (min < 1) return null;
+  const lines = [{l:min + ' dk × 2', xp:min * 2}]; if (full) lines.push({l:'🍅 Pomodoro bonusu', xp:10});
+  if (s.kalkan && !s.shieldBroken) lines.push({l:'🛡️ Kalkan bonusu', xp:Math.round(min * 2 * .15)});
+  const golden = isGolden(s.phaseStart); if (golden){ const b = lines.reduce((a, l) => a + l.xp, 0); lines.push({l:'✨ Altın saat ×2', xp:b}); }
+  const rec = {id:uid(), tarihSaat:stamp(s.phaseStart), ts:s.phaseStart + ms + (s.pausedMs || 0), startTs:s.phaseStart, mod:'pomodoro', sinav:s.exam, ders:s.lesson, konu:s.topic || '', sureDk:r1(ms / MIN), soru:0, dogru:0, yanlis:0, bos:0, net:0, xp:0, supheli:false, tam:full, altin:golden, kesintisiz:!(s.pauses), kalkan:s.kalkan ? (s.shieldBroken ? 'kirildi' : 'ok') : null, tech:s.tech || null};
+  const sum = commit(rec, lines); s.xp = (s.xp || 0) + sum.total; return sum;
+}
+function pomoAdvance(phaseEnd){
+  const s = SES;
+  if (s.phase === 'work'){
+    s.done++; const sum = pomoRecord(s, s.work * MIN, true);
+    s.phase = s.done % s.rounds === 0 ? 'long' : 'short'; s.phaseStart = phaseEnd; s.pausedMs = 0; s.pauseStart = null; s.pauses = 0; s.shieldBroken = false;
+    saveSes(); alarm(); renderArena(); if (sum){ floatXP(sum.total); setTimeout(() => playFx({...sum, total:0}), 300); }
+    toast('🍅 Pomodoro tamam! Mola başladı.', 'ok'); schedNotify(s.phaseStart + phaseDur(s), '⏰ Mola bitti', 'Sıradaki pomodoro hazır.');
+  } else { s.phase = 'ready'; s.pausedMs = 0; s.pauseStart = null; saveSes(); alarm(); renderArena(); }
+  updateOverlays();
+}
+function pomoNext(){ const s = SES; s.phase = 'work'; s.phaseStart = Date.now(); s.pausedMs = 0; s.pauseStart = null; s.pauses = 0; s.shieldBroken = false; saveSes(); chime(); schedNotify(Date.now() + s.work * MIN, '🍅 Pomodoro bitti!', 'Mola zamanı.'); renderArena(); updateOverlays(); }
+async function pomoSkip(){
+  const s = SES;
+  if (s.phase === 'work'){ if (!(await ask('Bu pomodoroyu erken bitirip molaya geçilsin mi? Tam domates sayılmaz ama çalıştığın dakikalar kaydedilir.', 'Molaya geç'))) return;
+    const ms = elapsedOf(s, s.phaseStart); const sum = pomoRecord(s, ms, false); if (sum) floatXP(sum.total);
+    s.phase = 'short'; s.phaseStart = Date.now(); s.pausedMs = 0; s.pauseStart = null; saveSes(); renderArena(); updateOverlays(); return; }
+  s.phase = 'ready'; saveSes(); renderArena(); updateOverlays();
+}
+async function finishPomo(){
+  const s = SES; let extra = null;
+  if (s.phase === 'work'){ const ms = elapsedOf(s, s.phaseStart); if (ms >= MIN){ if (!(await ask('Devam eden pomodoro yarım kalacak. Çalıştığın ' + Math.floor(ms / MIN) + ' dk kaydedilsin mi?', 'Kaydet ve bitir'))) return; extra = pomoRecord(s, ms, false); } }
+  const done = s.done, xp = s.xp || 0; endSession(); render(); renderOverlays();
+  if (extra) playFx({...extra, total:0});
+  openModal({title:'🍅 Oturum bitti', body:'<div style="text-align:center"><div style="font-size:34px">' + ('🍅'.repeat(Math.min(done, 12)) || '—') + '</div><div class="ttl" style="margin-top:6px">' + done + ' pomodoro · <span class="gold">+' + xp + ' XP</span></div><p class="mu">' + esc(line(done ? 'praise' : 'quit')) + '</p></div>', buttons:[{l:'Harika', c:'pr'}]});
+}
+
+/* ---------- Deneme ---------- */
+async function saveDeneme(){
+  const e = ui.dExam, ls = lessonsFor(e), inp = ui.dIn[e]; const det = []; let errs = [];
+  for (const l of ls){ const v = inp[l.id] || {}; const d = int(v.d), y = int(v.y); if (d + y > l.max) errs.push(l.name + ': en fazla ' + l.max + ' soru'); det.push({ders:l.name, soru:l.max, dogru:d, yanlis:y, bos:Math.max(0, l.max - d - y), net:r2(d - y / 4)}); }
+  if (errs.length){ toast('⚠️ ' + errs[0], 'bad'); return; }
+  const ans = det.reduce((a, x) => a + x.dogru + x.yanlis, 0); if (!ans){ toast('En az bir derse doğru/yanlış gir', 'bad'); return; }
+  const min = int(ui.dMin ?? denemeDefMin(e)) || denemeDefMin(e); const sus = min * 60 / ans < 15;
+  if (sus && !(await ask(min + ' dakikada ' + ans + ' soru gerçekçi görünmüyor. Kayıt XP vermeyecek.', 'Yine de kaydet'))) return;
+  const net = r2(det.reduce((a, x) => a + x.net, 0)); const key = 'deneme:' + e, prev = M.bests[key]; const isRec = prev != null && net > prev && !sus;
+  const lines = [{l:'Deneme neti ' + net + ' × 3', xp:Math.round(net * 3)}, {l:'Deneme tamamlama', xp:30}]; if (isRec) lines.push({l:'🏆 Deneme rekoru', xp:50});
+  const now = Date.now();
+  const rec = {id:uid(), tarihSaat:stamp(now - min * MIN), ts:now, startTs:now - min * MIN, mod:'deneme', sinav:e, ders:'Genel', konu:'', sureDk:min, soru:det.reduce((a, x) => a + x.soru, 0), dogru:det.reduce((a, x) => a + x.dogru, 0), yanlis:det.reduce((a, x) => a + x.yanlis, 0), bos:det.reduce((a, x) => a + x.bos, 0), net, xp:0, supheli:sus, rekor:isRec, detay:det};
+  if (!sus){ if (isRec) M.cnt.records++; M.bests[key] = prev == null ? net : Math.max(prev, net); }
+  const sum = commit(rec, lines, {record:isRec}); sum.title = '📝 ' + e + ' Denemesi'; sum.stat = rec.dogru + ' doğru · ' + rec.yanlis + ' yanlış · ' + rec.bos + ' boş';
+  ui.dIn[e] = {}; ui.dMin = null; startBreak(sum);
+}
+
+/* ---------- Oyun bankası ---------- */
+function startPlay(){
+  const lock = bankLock(); if (lock.locked){ lockInfo(); return; }
+  const av = bankAvail(); if (av < 1){ toast('Bankada oyun süresi yok. Çalışarak kazan!', 'bad'); return; }
+  PLY = {startTs:Date.now(), budgetMs:Math.floor(av * MIN)}; Data.saveActive('play', PLY); ensureAudio(); fanfare();
+  schedNotify(PLY.startTs + PLY.budgetMs, '🎮 Oyun süresi bitti!', 'Masaya dönme zamanı.'); renderOverlays();
+}
+function endPlay(timeUp){
+  const used = Math.min(PLY.budgetMs, Date.now() - PLY.startTs) / MIN; bankSpend(timeUp ? PLY.budgetMs / MIN : used); M.cnt.played++;
+  PLY = null; Data.saveActive('play', null); clearTimeout(notifT); const b = checkAch(); saveM(); render(); renderOverlays();
+  b.forEach(x => toast(x.e + ' Rozet: ' + x.n, 'gold'));
+  if (timeUp){ alarm(); openModal({title:'🎮 Oyun süresi bitti!', body:'<p class="bigmsg" style="font-size:20px">' + esc(line('playEnd')) + '</p>', buttons:[{l:'⚔️ Yeni maça başla', c:'pr', f:() => go('match')}, {l:'Sonra', c:'gh'}], dismiss:false}); }
+  else toast('Kalan ' + fmtMin(bankAvail()) + ' bankada duruyor', 'ok');
+}
+function lockInfo(){ const l = bankLock(); openModal({title:'🔒 Oyun bankası kilitli', body:'<p>Önce görev, sonra oyun! ' + (l.pledge ? 'Bugünkü sözün <b>' + l.need + ' dk</b>.' : 'Bugün en az <b>20 dk</b> çalışmalısın (ya da bir söz ver).') + ' Şu an <b>' + Math.floor(l.have) + ' dk</b> çalıştın, <b>' + Math.ceil(l.need - l.have) + ' dk</b> kaldı.</p><p class="mu">' + esc(line('idle')) + '</p>', buttons:[{l:'⚔️ Maça başla', c:'pr', f:() => go('match')}, {l:'Tamam', c:'gh'}]}); }
+
+/* ---------- ambiyans sesi (internetsiz, üretilen gürültü) ---------- */
+let amb = null, ambKind = 'off';
+function ambientBtn(){ return '<div class="seg" style="margin-top:2px">' + [['off', '🔇'], ['rain', '🌧 Yağmur'], ['brown', '🌊 Derin'], ['white', '📻 Beyaz']].map(([k, l]) => '<button data-act="amb" data-v="' + k + '" class="' + (ambKind === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>'; }
+function stopAmbient(){ if (amb){ try { amb.src.stop(); } catch (e) {} amb = null; } ambKind = 'off'; }
+function startAmbient(kind){
+  stopAmbient(); if (kind === 'off') return; ensureAudio(); if (!actx) return;
+  const len = actx.sampleRate * 4, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); let last = 0;
+  for (let i = 0; i < len; i++){
+    const w = Math.random() * 2 - 1;
+    if (kind === 'brown'){ last = (last + .02 * w) / 1.02; d[i] = last * 3.2; }
+    else if (kind === 'rain') d[i] = w * .5 * (Math.random() < .002 ? 3 : 1);
+    else d[i] = w * .35;
+  }
+  const src = actx.createBufferSource(); src.buffer = buf; src.loop = true; const g = actx.createGain();
+  if (kind === 'rain'){ const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = .4; src.connect(bp); bp.connect(g); g.gain.value = .9; }
+  else { src.connect(g); g.gain.value = kind === 'white' ? .12 : .5; }
+  g.connect(actx.destination); src.start(); amb = {src}; ambKind = kind;
+}
+
+/* ---------- günlük değişim ve olaylar ---------- */
+let rolledDay = null;
+function dailyRoll(){
+  const t = todayKey(); if (rolledDay === t) return; rolledDay = t;
+  const ev = [...evalDays(), ...evalLeague()]; const ex = bankCleanup(); getQuests(); saveM();
+  if (ev.length || ex > 0) showEvents(ev, ex);
+  else if (!pledgeToday() && P.name && !SES && !BRK && !PLY) setTimeout(askPledge, 600);
+}
+function showEvents(ev, ex){
+  const parts = [];
+  for (const e of ev){
+    if (e.t === 'heartDown') parts.push('<div class="li"><div class="ic">💔</div><div class="t"><b>' + shortDate(parseDay(e.d).getTime()) + ' boş geçti: −1 can</b></div></div>');
+    if (e.t === 'heartUp') parts.push('<div class="li"><div class="ic">❤️</div><div class="t"><b>Sözünü tuttun: +1 can</b></div></div>');
+    if (e.t === 'gameover') parts.push('<div class="li" style="border-color:var(--rd)"><div class="ic">☠️</div><div class="t"><b>Canlar bitti! Seri sıfırlandı.</b><div class="mu xs">−' + e.loss.xp + ' XP' + (e.loss.bank ? ' · bankadaki ' + fmtMin(e.loss.bank) + ' silindi' : '') + ' · canlar yenilendi</div></div></div>');
+    if (e.t === 'league') parts.push('<div class="li"><div class="ic">' + (e.move > 0 ? '⬆️' : e.move < 0 ? '⬇️' : '🏆') + '</div><div class="t"><b>Haftayı ' + e.rank + '. bitirdin' + (e.reward ? ' · +' + e.reward + ' XP' : '') + '</b><div class="mu xs">' + (e.move > 0 ? TIERS[e.to].n + ' ligine yükseldin!' : e.move < 0 ? TIERS[e.to].n + ' ligine düştün.' : TIERS[e.to].n + ' liginde kaldın.') + '</div></div></div>');
+    if (e.t === 'season') parts.push('<div class="li"><div class="ic">🗓️</div><div class="t"><b>Yeni sezon başladı</b><div class="mu xs">Bir lig aşağıdan başlıyorsun: ' + TIERS[e.to].n + '</div></div></div>');
+  }
+  if (ex > 0) parts.push('<div class="li"><div class="ic">⌛</div><div class="t"><b>' + fmtMin(ex) + ' oyun süresi silindi</b><div class="mu xs">7 gün içinde kullanılmadı.</div></div></div>');
+  const bad = ev.some(e => e.t === 'heartDown' || e.t === 'gameover'); if (bad){ shake(); vib([200, 100, 200]); }
+  openModal({title:bad ? '📣 Neler oldu?' : '📬 Haberler', body:'<div class="list">' + parts.join('') + '</div><div class="hint" style="font-weight:800">' + esc(line(ev.some(e => e.t === 'gameover') ? 'over' : bad ? 'heart' : 'praise')) + '</div>', buttons:[{l:'Anladım, başlıyorum', c:'pr', f:() => { if (!pledgeToday()) setTimeout(askPledge, 300); }}], dismiss:false});
+  render();
+}
+function askPledge(){ if (pledgeToday() || $('#modal').innerHTML) return; openModal({title:'🤝 Bugünkü sözün?', body:'<p class="mu">Bugün kaç dakika çalışacaksın? Sözünü tutarsan dakika kadar XP kazanırsın ve canın dolar. Söz tamamlanmadan oyun bankası açılmaz.</p>' + pledgeChips(), buttons:[{l:'Sonra', c:'gh'}]}); }
+
+/* ---------- gezinme ---------- */
+function go(v){ ui.view = v; render(); window.scrollTo(0, 0); }
+const VIEWS = {home:vHome, match:vMatch, focus:vFocus, league:vLeague, academy:vAcademy, me:vMe};
+function render(){ renderHUD(); $('#view').innerHTML = VIEWS[ui.view](); }
+
+/* ---------- aksiyonlar ---------- */
+const A = {
+  go:el => go(el.dataset.v),
+  goTab:el => { if (el.dataset.v === 'focus') ui.fTab = el.dataset.t; go(el.dataset.v); },
+  set:el => { const k = el.dataset.k; let v = el.dataset.v; if (el.dataset.num) v = Number(v); ui[k] = v === '' ? null : v; if (k === 'mExam' || k === 'fExam') fixLesson(k[0]); render(); },
+  tog:el => { ui[el.dataset.k] = !ui[el.dataset.k]; render(); },
+  step:el => { const k = el.dataset.k, tg = el.dataset.t === 's' ? S : ui; tg[k] = clamp((Number(tg[k]) || 0) + Number(el.dataset.d), Number(el.dataset.min), Number(el.dataset.max)); if (tg === S){ saveS(); if (k === 'matchQ') ui.mQ = S.matchQ; if (k === 'matchMin') ui.mMin = S.matchMin; } render(); },
+  setS:el => { S[el.dataset.k] = el.dataset.v; saveS(); if (el.dataset.k === 'field'){ fixLesson('m'); fixLesson('f'); } render(); },
+  togS:async el => { const k = el.dataset.k; if (k === 'notify' && !S.notify){ if (!('Notification' in window)){ toast('Bu tarayıcı bildirimleri desteklemiyor', 'bad'); return; } try { const p = await Notification.requestPermission(); if (p !== 'granted'){ toast('Bildirim izni verilmedi', 'bad'); return; } } catch (e) { toast('Bildirim izni alınamadı', 'bad'); return; } } S[k] = !S[k]; saveS(); render(); },
+  testSound:() => { ensureAudio(); alarm(); },
+  startMatch:() => startMatch(),
+  quick:() => { const ls = lessonsFor('TYT'); const w = weakLessons()[0]; startMatch({exam:w ? w.exam : 'TYT', lesson:w ? w.name : ls[0].name, q:8, min:10, topic:'Mini maç'}); },
+  quickLesson:el => { ui.mExam = el.dataset.e; ui.mLesson = el.dataset.l; ui.mTab = 'mac'; go('match'); },
+  finishMatch:async () => { const s = SES; if (Date.now() - s.startTs < s.durMs - 1000 && !(await ask('Maçı süre dolmadan bitirmek istiyor musun? Neti yüksekse hız bonusu alırsın.', 'Bitir'))) return; s.phase = 'entry'; s.endTs = Math.min(Date.now(), s.startTs + s.durMs); s.timeUp = false; saveSes(); clearTimeout(notifT); renderArena(); },
+  cancelSes:async () => { if (!(await ask('Bu tur kaydedilmeden silinecek.', 'Sil', true))) return; const wasMatch = SES.type === 'match'; endSession(); render(); renderOverlays(); if (wasMatch) toast(line('quit'), 'bad'); },
+  entStep:el => { const k = el.dataset.k; SES[k] = Math.max(0, int(SES[k]) + Number(el.dataset.d)); saveSes(); const i = $('#e-' + k); if (i) i.value = SES[k]; updateEntry(); },
+  saveMatch:() => saveMatch(),
+  startFocus:() => startFocus(), pauseSes:() => togglePause(), finishFocus:() => finishFocus(),
+  startPomo:() => startPomo(), pomoNext:() => pomoNext(), pomoSkip:() => pomoSkip(), finishPomo:() => finishPomo(),
+  saveDeneme:() => saveDeneme(),
+  play:() => startPlay(), stopPlay:() => endPlay(false), lockInfo:() => lockInfo(),
+  skipBreak:() => { BRK = null; Data.saveActive('brk', null); clearTimeout(notifT); renderOverlays(); },
+  brkMatch:() => { BRK = null; Data.saveActive('brk', null); ui.mTab = 'mac'; go('match'); renderOverlays(); },
+  brkFocus:() => { BRK = null; Data.saveActive('brk', null); go('focus'); renderOverlays(); },
+  brkHome:() => { BRK = null; Data.saveActive('brk', null); go('home'); renderOverlays(); },
+  pledge:el => { const m = Number(el.dataset.v); M.pledge = {day:todayKey(), min:m, kept:todayMin() >= m}; if (M.pledge.kept){ M.xp += m; M.cnt.pledgesKept++; } saveM(); closeModal(); toast('🤝 Söz verildi: ' + fmtMin(m) + '. Tut bakalım!', 'gold'); render(); },
+  doReview:el => { const r = M.reviews.find(x => x.id === el.dataset.v); if (!r) return; startFocus({exam:r.exam, lesson:r.lesson, topic:r.topic, min:15, reviewId:r.id, tech:'spaced', kalkan:false}); },
+  tryTech:el => { const t = TECHS.find(x => x.id === el.dataset.v); const c = t.try;
+    if (c.mode === 'match'){ ui.mTab = 'mac'; ui.mTech = t.id; ui.mQ = c.q; ui.mMin = c.min; if (c.lesson){ ui.mExam = 'TYT'; ui.mLesson = c.lesson; } go('match'); }
+    else { ui.fTab = c.mode === 'pomo' ? 'pomo' : 'odak'; ui.fTech = t.id; if (c.min) ui.fPreset = c.min; go('focus'); }
+    toast(t.e + ' ' + t.n + ' seçildi. Ayarları kontrol et ve başla!', 'ok'); },
+  amb:el => { startAmbient(el.dataset.v); renderArena(); updateOverlays(); },
+  badge:el => { const a = ACH.find(x => x.id === el.dataset.v); const on = M.ach[a.id]; openModal({title:(on ? a.e : '🔒') + ' ' + a.n, body:'<p>' + esc(a.d) + '</p><p class="mu sm">' + (on ? 'Kazanıldı: ' + stamp(on) : 'Henüz kilitli · +30 XP') + '</p>'}); },
+  saveName:() => { const v = $('#pName').value.trim().slice(0, 20); P.name = v; Data.saveProfile(P); toast('Profil kaydedildi', 'ok'); render(); },
+  setAva:el => { P.avatar = el.dataset.v; Data.saveProfile(P); render(); },
+  export:() => { const txt = JSON.stringify(Data.exportAll(), null, 1); openModal({title:'📤 Verini dışa aktar', body:'<p class="mu sm">Tüm geçmişin aşağıda. Kopyalayıp istediğin yere yapıştırabilir, analiz ettirebilirsin.</p><textarea class="inp" id="exTxt" readonly>' + esc(txt) + '</textarea>', buttons:[{l:'📋 Kopyala', c:'pr', f:() => { copyText(txt); return false; }}, {l:'💾 Dosya olarak indir', f:() => { dlText(txt); return false; }}, {l:'Kapat', c:'gh'}]}); },
+  import:() => openModal({title:'📥 İçe aktar', body:'<p class="mu sm">Daha önce dışa aktardığın JSON metnini yapıştır. <b>Mevcut verilerin silinip yerine bu yedek yüklenecek.</b></p><textarea class="inp" id="imTxt" placeholder="{ &quot;app&quot;: &quot;YKS Arena&quot;, ... }"></textarea>', buttons:[{l:'Yükle', c:'pr', f:() => doImport()}, {l:'Vazgeç', c:'gh'}]}),
+  reset:() => openModal({title:'⚠️ Tüm verileri sıfırla', body:'<p>Bütün kayıtların, XP\'n, rozetlerin ve oyun bankan kalıcı olarak silinecek. Önce dışa aktarman önerilir.</p><p>Onaylamak için <b>SIFIRLA</b> yaz:</p><input class="inp" id="rsTxt" autocomplete="off">', buttons:[{l:'Kalıcı olarak sil', c:'dg', f:() => { if ($('#rsTxt').value.trim().toLocaleUpperCase('tr') !== 'SIFIRLA'){ toast('Onay metni yanlış', 'bad'); return false; } Data.resetAll(); location.reload(); }}, {l:'Vazgeç', c:'gh'}]}),
+  install:async () => { const e = window._installEvt; if (!e){ openModal({title:'📲 Nasıl kurulur?', body:isIOS() ? iosSteps() : '<ol class="steps"><li>Chrome\'da sağ üstteki <b>⋮</b> menüsüne dokun.</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>\'yi seç.</li></ol>'}); return; } e.prompt(); try { const c = await e.userChoice; if (c && c.outcome === 'dismissed') Store.save('installAsk', {last:Date.now()}); } catch (x) {} window._installEvt = null; render(); },
+  onbAva:el => { document.querySelectorAll('[data-act="onbAva"]').forEach(b => b.classList.toggle('on', b === el)); window._onbAva = el.dataset.v; },
+  onbField:el => { document.querySelectorAll('[data-act="onbField"]').forEach(b => b.classList.toggle('on', b === el)); window._onbField = el.dataset.v; },
+  mclose:(el, e) => { if (e.target === el) closeModal(); },
+  mbtn:el => { const b = mBtns[Number(el.dataset.i)]; const r = b && b.f ? b.f() : undefined; if (r !== false) closeModal(); }
+};
+function copyText(t){ const done = () => toast('📋 Kopyalandı!', 'ok'); try { navigator.clipboard.writeText(t).then(done, fb); } catch (e) { fb(); } function fb(){ const ta = $('#exTxt'); if (ta){ ta.removeAttribute('readonly'); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Metni seçip elle kopyala', 'bad'); } ta.setAttribute('readonly', ''); } } }
+function dlText(t){ try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type:'application/json'})); a.download = 'yks-arena-yedek-' + todayKey() + '.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { toast('İndirme desteklenmiyor, Kopyala\'yı kullan', 'bad'); } }
+function doImport(){
+  let o; try { o = JSON.parse($('#imTxt').value); } catch (e) { toast('JSON okunamadı: metni eksiksiz yapıştırdığından emin ol', 'bad'); return false; }
+  try { const r = Data.importAll(o); toast('✅ ' + r.ok + ' kayıt yüklendi' + (r.skipped ? ', ' + r.skipped + ' hatalı kayıt atlandı' : ''), 'ok'); setTimeout(() => location.reload(), 900); }
+  catch (e) { toast(e.message, 'bad'); return false; }
+}
+
+/* ---------- olay dinleyicileri ---------- */
+document.addEventListener('click', e => { ensureAudio(); const el = e.target.closest('[data-act]'); if (!el) return; const f = A[el.dataset.act]; if (f) f(el, e); });
+document.addEventListener('input', e => {
+  const el = e.target; const t = el.dataset.inp; if (!t) return;
+  if (t === 'ui'){ ui[el.dataset.k] = el.value; return; }
+  if (t === 'ent'){ SES[el.dataset.k] = int(el.value); saveSes(); updateEntry(); return; }
+  if (t === 'den'){ const e2 = ui.dExam, id = el.dataset.l; ui.dIn[e2][id] = ui.dIn[e2][id] || {}; ui.dIn[e2][id][el.dataset.f] = el.value; const l = lessonsFor(e2).find(x => x.id === id); const v = ui.dIn[e2][id]; const d = int(v.d), y = int(v.y); const n = $('#dn-' + id); if (n){ n.textContent = d + y > l.max ? '!' : r2(d - y / 4); n.classList.toggle('bad', d + y > l.max); } $('#dTot').textContent = denemeTotal(); }
+});
+document.addEventListener('change', e => { const el = e.target; if (el.dataset.chg){ ui[el.dataset.chg] = el.value; render(); } });
+document.addEventListener('visibilitychange', () => {
+  const s = SES;
+  if (document.hidden){ if (s && s.kalkan && !s.pauseStart && (s.type === 'focus' || (s.type === 'pomo' && s.phase === 'work'))){ s.hiddenAt = Date.now(); saveSes(); } return; }
+  if (s && s.hiddenAt){ if (Date.now() - s.hiddenAt > 10000 && !s.shieldBroken){ s.shieldBroken = true; setTimeout(() => { toast('💔 ' + line('shield'), 'bad'); shake(); vib([200, 80, 200]); }, 300); } s.hiddenAt = null; saveSes(); renderArena(); }
+  if (SES) keepAwake(true);
+  tick();
+});
+/* ---------- "Uygulamayı kurmak ister misin?" ---------- */
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installAskAllowed(){ if (isStandalone()) return false; const a = Store.get('installAsk', {}); if (a.never) return false; return !a.last || Date.now() - a.last > 3 * DAY; }
+function iosSteps(){ return '<ol class="steps"><li>Safari\'de alttaki <b>Paylaş</b> düğmesine dokun (kare ve yukarı ok).</li><li>Listeyi kaydırıp <b>Ana Ekrana Ekle</b>\'ye dokun.</li><li>Sağ üstte <b>Ekle</b> de. Bitti!</li></ol><div class="mu xs" style="margin-top:6px">Not: Bu sadece Safari\'de çalışır. Chrome\'da açtıysan adresi Safari\'ye yapıştır.</div>'; }
+function showInstallAsk(tries = 0){
+  if (!installAskAllowed() || !P.name) return;
+  if ($('#modal').innerHTML || SES || BRK || PLY){ if (tries < 15) setTimeout(() => showInstallAsk(tries + 1), 4000); return; }
+  const later = () => Store.save('installAsk', {last:Date.now()});
+  const never = () => Store.save('installAsk', {never:true});
+  if (window._installEvt){
+    openModal({title:'📲 Uygulamayı kurmak ister misin?', body:'<p>YKS Arena\'yı ana ekranına ekle: kendi ikonuyla tam ekran açılır, <b>internetsiz çalışır</b> ve verilerin telefonda güvende kalır.</p>', dismiss:false,
+      buttons:[{l:'📲 Kur', c:'pr', f:() => { A.install(); }}, {l:'Şimdi değil', c:'gh', f:later}, {l:'Bir daha sorma', c:'gh', f:never}]});
+  } else if (isIOS()){
+    openModal({title:'📲 Uygulamayı kurmak ister misin?', body:'<p>iPhone\'da uygulama gibi kurmak için:</p>' + iosSteps(), dismiss:false,
+      buttons:[{l:'Tamam, kuruyorum', c:'pr', f:later}, {l:'Şimdi değil', c:'gh', f:later}, {l:'Bir daha sorma', c:'gh', f:never}]});
+  }
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installEvt = e; if (ui.view === 'me') render(); setTimeout(showInstallAsk, 1500); });
+window.addEventListener('appinstalled', () => { window._installEvt = null; Store.save('installAsk', {never:true}); toast('🎉 YKS Arena kuruldu! Ana ekrandan açabilirsin.', 'gold'); });
+
+/* ---------- ilk açılış ---------- */
+function onboarding(){
+  window._onbAva = P.avatar; window._onbField = S.field;
+  openModal({title:'🎮 YKS Arena\'ya hoş geldin!', dismiss:false, body:'<p class="mu sm">Çalıştıkça XP kazan, seviye atla, efsanelerle yarış ve gerçek oyun süresi biriktir.</p><div class="lbl">ADIN</div><input class="inp" id="onbName" maxlength="20" placeholder="Oyuncu adın">' +
+    '<div class="lbl">AVATAR</div><div class="chips">' + AVATARS.map(a => '<button class="cp ' + (a === P.avatar ? 'on' : '') + '" style="font-size:22px;padding:6px 10px" data-act="onbAva" data-v="' + a + '">' + a + '</button>').join('') + '</div>' +
+    '<div class="lbl">ALANIN</div><div class="chips">' + Object.entries(FIELDS).map(([k, f]) => '<button class="cp ' + (k === S.field ? 'on' : '') + '" data-act="onbField" data-v="' + k + '">' + f.n + '</button>').join('') + '</div>',
+    buttons:[{l:'🚀 Başla', c:'pr', f:() => { const n = $('#onbName').value.trim(); if (!n){ toast('Bir ad yaz', 'bad'); return false; } P.name = n.slice(0, 20); P.avatar = window._onbAva; P.createdAt = Date.now(); S.field = window._onbField; Data.saveProfile(P); saveS(); fixLesson('m'); fixLesson('f'); rolledDay = null; render(); setTimeout(dailyRoll, 400); }}]});
+}
+function init(){
+  if (bankCleanup() > 0) saveM();
+  ensureLeague(); fixLesson('m'); fixLesson('f');
+  render(); renderOverlays();
+  if (!P.name) onboarding(); else dailyRoll();
+  if (isIOS()) setTimeout(showInstallAsk, 2500);
+  setInterval(tick, 250);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+init();
+}
+</script>
+</body></html>
