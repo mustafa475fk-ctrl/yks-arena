@@ -575,6 +575,49 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 .chalmeta span{font-size:12.5px;color:var(--mu);border:1px solid var(--ln);border-radius:8px;padding:5px 9px}
 .chalmeta b{color:var(--tx);font-size:14px}
 </style>
+<style>
+/* v5: yanlış defteri, zaman atlamalı, yıl özeti, arkadaşlar */
+.links.l4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.links.l4 .lnk{padding:12px 4px}.links.l4 .lnk small{font-size:11px}
+.wimg{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:10px;margin-top:10px;background:var(--sf2);border:1px solid var(--ln)}
+.wimg.nophoto{display:grid;place-items:center;height:120px;color:var(--mu);font-size:13px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.witem{border:1px solid var(--ln);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:6px;background:var(--sf)}
+.witem img{width:100%;height:110px;object-fit:cover;border-radius:6px;background:var(--sf2)}
+.lkb{background:none;border:0;color:var(--rd);font:inherit;font-weight:700;cursor:pointer;padding:2px 0;align-self:flex-start}
+.tlcard{padding:10px}.tlrow{display:flex;gap:10px;align-items:center}
+.tlv{width:96px;height:128px;border-radius:8px;overflow:hidden;background:#000;flex:none}.tlv video{width:100%;height:100%;object-fit:cover;display:block}
+.rec{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rd);margin-right:4px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.tlres{width:100%;max-height:60vh;border-radius:10px;background:#000}
+.wrapc{display:flex;flex-direction:column;gap:10px;border:2px dashed var(--ac)}
+.wrapov{position:fixed;inset:0;z-index:90;background:#0b0d12;display:none;align-items:center;justify-content:center}
+.wrapov.on{display:flex}
+.wrapov img{max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:contain}
+.wbars{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:4px;z-index:2}
+.wbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}.wbars i.on{background:#fff}
+.wtap{position:absolute;top:0;bottom:70px;width:40%;cursor:pointer}.wtap.l{left:0}.wtap.r{right:0;width:60%}
+.wbtns{position:absolute;bottom:16px;left:0;right:0;display:flex;gap:8px;justify-content:center;z-index:2}
+.av.sm{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:var(--sf2);flex:none}
+.ldot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#2bb67d;border:2px solid var(--sf);animation:blink 2s infinite}
+.ldot.brk{background:var(--gd);animation:none}.ldot.inl{position:static;display:inline-block;width:9px;height:9px;border:0;vertical-align:middle}
+.inv{border-left:4px solid var(--ac)}.duelinv{border-left-color:var(--rd)}
+.inv .row{gap:8px}
+.liverow,.lgrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ln)}
+.liverow:first-of-type,.lgrow:first-of-type{border-top:0}
+.lgrow .rk{width:22px;text-align:center;font-weight:800;color:var(--mu)}
+.lgrow.you{background:rgba(var(--g1),.07);margin:0 -10px;padding:8px 10px;border-radius:8px}
+.lgrow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.mycode{display:flex;align-items:center;gap:10px;background:var(--sf2);border-radius:10px;padding:10px 12px}
+.mycode b{flex:1;font-size:26px;letter-spacing:4px}
+.socialcard{display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;color:var(--tx);font:inherit;width:100%}
+.socialcard .row{gap:10px}.avs{display:flex}.avs .av.sm{width:30px;height:30px;font-size:16px;margin-right:-8px;border:2px solid var(--sf)}
+.duelbox{border:2px solid var(--rd)}.vsr{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:14px;font-weight:700}
+.duelcd{position:fixed;inset:0;z-index:95;background:rgba(11,13,18,.92);display:grid;place-items:center;color:#fff;text-align:center}
+.duelcd .vs{font-size:44px;margin:10px 0}.duelcd .vs span{font-size:20px;color:#ffd83a;margin:0 8px}
+.duelcd .n{font-size:110px;font-weight:800;color:#ffd83a;line-height:1}
+</style>
+
 <script src="cloud-config.js"></script>
 <script>
 {
@@ -582,7 +625,7 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 /* =========================================================
    YKS ARENA — çekirdek: sabitler, veri katmanı, oyun kuralları
    ========================================================= */
-const VER = '3.0.0';
+const VER = '3.1.0';
 const MIN = 60000, DAY = 86400000, WEEK = 7 * DAY;
 
 const EXAMS = {
@@ -1355,6 +1398,9 @@ const Cloud = {
       const base = takeRemote ? mergeDef(DEF_META, rm) : lm;
       base.ach = Object.assign({}, rm.ach, lm.ach); base.topics = Object.assign({}, rm.topics, lm.topics);
       if (lm.challenges || rm.challenges) base.challenges = Object.assign({}, rm.challenges, lm.challenges);
+      const wm = {}; [...(rm.wrongs || []), ...(lm.wrongs || [])].forEach(w => { if (!w || !w.id) return; const o = wm[w.id]; const sc = x => (x.del ? 1e6 : 0) + (x.solvedAt ? 1e5 : 0) + (x.stage || 0) * 1e3 + (x.fails || 0); if (!o || sc(w) >= sc(o)) wm[w.id] = w; });
+      if (Object.keys(wm).length) base.wrongs = Object.values(wm);
+      if (lm.duels || rm.duels) base.duels = Object.assign({}, rm.duels, lm.duels);
       Store.save('meta', base);
     }
     const lp = Data.getProfile();
@@ -1414,7 +1460,7 @@ function vHome(){
   return '<section class="greet"><h1>' + greeting() + ', ' + esc(P.name || 'şampiyon') + '.</h1><div class="d">' + date + (dte != null && dte >= 0 ? '. YKS\'ye ' + dte + ' gün kaldı.' : '') + '</div></section>' +
     '<section class="today' + (done ? ' done' : '') + '">' + ring + '<div class="info"><div class="big">' + (done ? '<mark>Bugünkü hedef tamam.</mark>' : 'Bugün ' + Math.floor(tm) + ' dakika çalıştın.') + '</div><div class="mu sm">' + (done ? 'Hedefin ' + goal + ' dakikaydı. Şu an ' + Math.floor(tm) + ' dakikadasın.' : 'Hedefin ' + goal + ' dakika, ' + Math.ceil(goal - tm) + ' dakika kaldı.') + '</div></div></section>' +
     nd.slice(0, 1).map(([e, t]) => '<p class="note">' + esc(t) + '</p>').join('') +
-    (risk ? '<section class="risk"><b>' + risk.count + ' günlük serin bugün bitmesin.</b><span>Gün bitmeden ' + risk.left + ' saat var. 20 dakikalık bir tur seriyi korur.</span></section>' : '') +
+    homeSocialCard() + (risk ? '<section class="risk"><b>' + risk.count + ' günlük serin bugün bitmesin.</b><span>Gün bitmeden ' + risk.left + ' saat var. 20 dakikalık bir tur seriyi korur.</span></section>' : '') +
     '<section class="start"><button class="btn pr mega" data-act="quickStart">Çalışmaya başla</button><div class="sub2">' + esc(ui.fExam + ' ' + (ui.fLesson || '')) + ', ' + (S.qMode === 'free' ? 'serbest süre' : S.pomoWork + ' dk pomodoro') + '. <button data-act="go" data-v="study">Değiştir</button></div></section>' +
     '<div class="minis">' + minis.join('') + '</div>' +
     duoCards() + weekCard() + subjectsCard() + yearCard() + questsCard() + leagueMini();
@@ -1724,7 +1770,7 @@ const MODES = [
 ];
 function vStudy(){
   if (ui.mode){ const back = '<button class="btn gh s" data-act="openMode" data-v="" style="align-self:flex-start">‹ Çalış</button>';
-    return back + ({mac:setupMatch, odak:setupFocus, pomo:setupPomo, legend:setupLegend, deneme:vDeneme, flash:vFlash, chal:vChallenges}[ui.mode] || (() => ''))(); }
+    return back + ({mac:setupMatch, odak:setupFocus, pomo:setupPomo, legend:setupLegend, deneme:vDeneme, flash:vFlash, chal:vChallenges, yanlis:vWrongs}[ui.mode] || (() => ''))(); }
   const tabs = seg('studyTab', [['modes', 'Zamanlayıcı'], ['tech', 'Teknikler']], ui.studyTab);
   if (ui.studyTab === 'tech') return tabs + vAcademy();
   const ls = fixLesson('f'), tm = todayMin(), goal = dailyGoal();
@@ -1733,7 +1779,7 @@ function vStudy(){
     '<div>' + lessonBlock('f') + '<div class="lbl">KONU (isteğe bağlı)</div>' + topicInput('fTopic', ui.fExam, ui.fLesson) + '</div>' +
     '<div class="mu xs">' + (ui.qMode === 'free' ? 'Sayaç ileri sayar, istediğin an bitirirsin. Her dakika +2 XP.' : S.pomoWork + ' dk odak, ' + S.pomoShort + ' dk mola. Her tam pomodoro ekstra XP kazandırır.') + '</div>' +
     '<button class="btn pr mega" data-act="qStart"' + (ls.length ? '' : ' disabled') + '>Başla</button></section>' +
-    '<h3 class="sh">Diğer çalışma yolları</h3><div class="modes">' + MODES.map(([id, e, n, d]) => '<button class="mode" data-act="openMode" data-v="' + id + '"><span class="me">' + e + '</span><b>' + n + '</b><span class="mu xs">' + d + '</span>' + (id === 'flash' && dueFlash().length ? '<i class="dot">' + dueFlash().length + '</i>' : '') + '</button>').join('') + '</div>';
+    '<h3 class="sh">Diğer çalışma yolları</h3><div class="modes">' + MODES.map(([id, e, n, d]) => '<button class="mode" data-act="openMode" data-v="' + id + '"><span class="me">' + e + '</span><b>' + n + '</b><span class="mu xs">' + d + '</span>' + (id === 'flash' && dueFlash().length ? '<i class="dot">' + dueFlash().length + '</i>' : '') + (id === 'yanlis' && dueWrongs().length ? '<i class="dot">' + dueWrongs().length + '</i>' : '') + '</button>').join('') + '</div>';
 }
 
 /* ---------- BEN ---------- */
@@ -1741,7 +1787,7 @@ function vMe(){
   const li = levelInfo(M.xp), L = ensureLeague(), t = TIERS[L.tier];
   if (!['badges', 'settings'].includes(ui.meTab)) ui.meTab = 'badges';
   return '<section class="card prof"><div class="av" style="' + frameStyle() + '">' + esc(P.avatar) + '</div><div style="flex:1"><div class="ttl">' + esc(P.name || 'Oyuncu') + '</div><div class="mu sm" style="font-weight:800">Seviye ' + li.lv + ' · ' + li.title + '</div><div class="xpbar"><i style="width:' + (li.cur / li.need * 100).toFixed(1) + '%"></i></div><div class="mu xs" style="margin-top:4px">' + li.cur + '/' + li.need + ' XP · sonraki seviyeye ' + (li.need - li.cur) + ' XP</div></div></section>' +
-    '<div class="links"><button class="lnk" data-act="go" data-v="league"><div class="e">' + t.e + '</div><b>Lig</b><small>' + t.n + '</small></button><button class="lnk" data-act="go" data-v="shop"><div class="e">🛒</div><b>Mağaza</b><small>' + wallet() + ' XP</small></button><button class="lnk" data-act="goReport"><div class="e">🗞️</div><b>Rapor</b><small>bu hafta</small></button></div>' +
+    '<div class="links l4"><button class="lnk" data-act="go" data-v="friends"><div class="e">👥</div><b>Arkadaşlar</b><small>' + (Social.started ? (((Social.me || {}).friends || []).length) + ' kişi' : 'lig, düello') + '</small></button><button class="lnk" data-act="go" data-v="league"><div class="e">' + t.e + '</div><b>Lig</b><small>' + t.n + '</small></button><button class="lnk" data-act="go" data-v="shop"><div class="e">🛒</div><b>Mağaza</b><small>' + wallet() + ' XP</small></button><button class="lnk" data-act="goReport"><div class="e">🗞️</div><b>Rapor</b><small>bu hafta</small></button></div>' +
     '<button class="btn gr w" data-act="coach">Haftalık raporu koçuma gönder</button>' + seg('meTab', [['badges', 'Rozetler'], ['settings', 'Ayarlar']], ui.meTab) + (ui.meTab === 'settings' ? vSettings() : vBadges());
 }
 function backTo(v, l){ return '<button class="btn gh s" data-act="go" data-v="' + v + '" style="align-self:flex-start">‹ ' + l + '</button>'; }
@@ -1771,7 +1817,7 @@ function vStats(){
     '<div><div class="v">' + a.xp + '</div><div class="k">kazanılan XP</div>' + delta(a.xp, b.xp) + '</div>' +
     '<div><div class="v">' + a.n + '</div><div class="k">oturum</div></div>' +
     '<div><div class="v">' + a.q + '</div><div class="k">çözülen soru</div></div></div></section>' +
-    compareCard() + donutCard(a.rs, pr.n) + bestHoursCard() + bestDaysCard();
+    compareCard() + donutCard(a.rs, pr.n) + bestHoursCard() + bestDaysCard() + wrapCard();
 }
 function compareCard(){
   const ws = sow(Date.now()), dn = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'], now = Date.now();
@@ -1848,6 +1894,11 @@ function vChallenges(){
     '<h3 class="sh">Haftalık challengelar</h3>' +
     CHAL_WEEK.map(c => { const [a, b] = c.prog(), done = !!(M.chalW || {})[c.id + ':' + c.key()];
       return '<section class="card"><div class="row"><b style="flex:1">' + esc(c.n) + '</b>' + pips(c.lv) + '</div><div class="mu sm" style="margin-top:4px">' + esc(c.desc) + '</div><div class="bar" style="height:10px;margin-top:10px"><i style="width:' + Math.min(100, a / b * 100).toFixed(1) + '%;' + (done ? 'background:var(--ce)' : '') + '"></i></div><div class="row xs mu" style="margin-top:6px"><span style="flex:1">' + Math.min(a, b) + ' / ' + b + '</span><span>' + (done ? '<mark>Tamamlandı +' + c.xp + ' XP</mark>' : '+' + c.xp + ' XP') + '</span></div></section>'; }).join('');
+}
+
+function wrapCard(){
+  const ys = [...new Set(R.filter(valid).map(r => new Date(r.ts).getFullYear()))].sort((a, b) => b - a); if (!ys.length) return '';
+  return '<section class="card wrapc"><div><b>' + ys[0] + ' özetin</b><div class="mu sm">Toplam saatin, en uzun serin, favori dersin. Hikâyede paylaşılacak kartlar.</div></div><div class="row" style="gap:6px;flex-wrap:wrap">' + ys.slice(0, 3).map((y, i) => '<button class="btn s ' + (i ? '' : 'pr') + '" data-act="openWrap" data-v="' + y + '">' + y + '</button>').join('') + '</div></section>';
 }
 /* =========================================================
    ARENA, SAYAÇLAR, AKSİYONLAR, BAŞLATMA
@@ -2219,7 +2270,7 @@ function askPledge(force){ if (pledgeToday() || (!force && $('#modal').innerHTML
 /* ---------- gezinme ---------- */
 function go(v){ if (v === 'study') ui.mode = null; ui.view = v; render(); window.scrollTo(0, 0); }
 function openMode(m){ ui.view = 'study'; ui.mode = m || null; render(); window.scrollTo(0, 0); }
-const VIEWS = {home:vHome, study:vStudy, map:vMap, stats:vStats, league:() => backTo('me', 'Ben') + vLeague(), shop:vShop, me:vMe};
+const VIEWS = {home:vHome, study:vStudy, map:vMap, stats:vStats, league:() => backTo('me', 'Ben') + vLeague(), shop:vShop, me:vMe, friends:() => vFriends()};
 let lastView = null;
 function render(){ applyLook(); renderHUD(); const v = $('#view'); const key = ui.view + '|' + (ui.mode || '') + '|' + ui.stTab + '|' + ui.meTab + '|' + ui.studyTab; v.classList.toggle('anim', key !== lastView); lastView = key; v.innerHTML = (VIEWS[ui.view] || vHome)(); const hm = $('#hm'); if (hm) hm.scrollLeft = hm.scrollWidth; }
 
@@ -2419,6 +2470,468 @@ function init(){
   setInterval(tick, 250); Cloud.init();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/* =========================================================
+   v5: YANLIŞ DEFTERİ · ZAMAN ATLAMALI VİDEO · YIL ÖZETİ ·
+       ARKADAŞ LİGİ · CANLI ÇALIŞMA ODASI · DÜELLO
+   ========================================================= */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+function canShareFiles(f){ try { return !!(navigator.canShare && navigator.canShare({files:[f]})); } catch (e) { return false; } }
+async function shareOrDownload(blob, name, text){
+  const f = new File([blob], name, {type:blob.type});
+  if (canShareFiles(f)){ try { await navigator.share({files:[f], text}); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('İndirildi: ' + name, 'ok');
+}
+
+/* ---------- küçük IndexedDB (fotoğraflar) ---------- */
+const IDB = {
+  db:null,
+  open(){ if (this.db) return Promise.resolve(this.db); return new Promise((res, rej) => { const r = indexedDB.open('yksarena', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => rej(r.error); }); },
+  async put(k, v){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); },
+  async get(k){ const db = await this.open(); return new Promise(res => { const q = db.transaction('img').objectStore('img').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); },
+  async del(k){ const db = await this.open(); return new Promise(res => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').delete(k); t.oncomplete = () => res(); t.onerror = () => res(); }); }
+};
+const imgUrls = {};
+async function imgUrl(id){ if (imgUrls[id]) return imgUrls[id]; const b = await IDB.get(id); if (!b) return null; return (imgUrls[id] = URL.createObjectURL(b)); }
+function compressImage(file, max = 1400){
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('resim')), 'image/jpeg', 0.78); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('resim okunamadı')); };
+    im.src = u;
+  });
+}
+
+/* =========================================================
+   1) YANLIŞ DEFTERİ
+   ========================================================= */
+const W_STAGES = [1, 7, 30];
+function wrongs(){ if (!Array.isArray(M.wrongs)) M.wrongs = []; return M.wrongs; }
+function dueWrongs(){ const t = Date.now(); return wrongs().filter(w => !w.solvedAt && !w.del && w.due <= t); }
+function activeWrongs(){ return wrongs().filter(w => !w.solvedAt && !w.del); }
+Object.assign(ui, {wTab:'review', wExam:'TYT', wLesson:null, wTopic:'', wNote:'', wFilter:'', wIdx:0});
+let wPending = null;
+
+function vWrongs(){
+  const due = dueWrongs(), act = activeWrongs(), solved = wrongs().filter(w => w.solvedAt && !w.del);
+  const tabs = seg('wTab', [['review', 'Tekrar' + (due.length ? ' (' + due.length + ')' : '')], ['book', 'Defter (' + act.length + ')'], ['add', 'Ekle']], ui.wTab);
+  const head = '<section class="card"><h3>Yanlış defteri</h3><p class="mu sm" style="margin:0">Yapamadığın sorunun fotoğrafını çek. 1 gün, 1 hafta ve 1 ay sonra karşına tekrar çıkar. Üçünde de çözersen defterden düşer.</p><div class="mu xs" style="margin-top:6px">' + solved.length + ' soru defterden düştü · fotoğraflar sadece bu telefonda saklanır</div></section>';
+  if (ui.wTab === 'add') return head + tabs + wAddView();
+  if (ui.wTab === 'book') return head + tabs + wBookView(act);
+  if (!due.length) return head + tabs + '<div class="empty">Bugün tekrar edilecek soru yok.' + (act.length ? ' Sıradaki tekrar ' + nextDueText(act) + '.' : ' İlk yanlışını eklemek için <b>Ekle</b> sekmesine geç.') + '</div>';
+  const w = due[Math.min(ui.wIdx, due.length - 1)];
+  return head + tabs + '<section class="card wcard"><div class="row"><span class="pill">' + esc(w.exam + ' ' + w.lesson) + '</span><span class="mu xs" style="margin-left:auto">' + (w.stage + 1) + '. tekrar · ' + due.length + ' kaldı</span></div>' +
+    (w.topic ? '<div style="font-weight:800;margin-top:8px">' + esc(w.topic) + '</div>' : '') +
+    '<img class="wimg" data-wimg="' + w.id + '" alt="Soru fotoğrafı">' + (w.note ? '<div class="note" style="margin-top:8px">' + esc(w.note) + '</div>' : '') +
+    '<p class="mu sm">Soruyu kâğıda tekrar çöz. Sonra dürüstçe işaretle.</p><div class="g2"><button class="btn" data-act="wFail" data-v="' + w.id + '">Yine yapamadım</button><button class="btn pr" data-act="wPass" data-v="' + w.id + '">Çözdüm</button></div></section>';
+}
+function nextDueText(list){ const n = Math.min(...list.map(w => w.due)); const d = Math.round((sod(n) - sod(Date.now())) / DAY); return d <= 0 ? 'bugün' : d === 1 ? 'yarın' : d + ' gün sonra'; }
+function wAddView(){
+  const ls = allLessons(); if (!ls.find(l => l.exam === ui.wExam && l.name === ui.wLesson)){ const f = ls.find(l => l.exam === ui.wExam) || ls[0]; ui.wExam = f.exam; ui.wLesson = f.name; }
+  return '<section class="card"><label class="btn ' + (wPending ? '' : 'pr') + ' w" style="cursor:pointer">' + (wPending ? 'Fotoğrafı değiştir' : 'Fotoğraf çek ya da seç') + '<input type="file" accept="image/*" capture="environment" data-wfile="1" hidden></label>' +
+    (wPending ? '<img class="wimg" src="' + wPending.url + '" alt="">' : '') +
+    '<div class="lbl">SINAV</div>' + seg('wExam', [['TYT', 'TYT'], ['AYT', 'AYT']], ui.wExam, 'big') +
+    '<div class="lbl">DERS</div>' + chipsSet('wLesson', lessonsFor(ui.wExam).map(l => [l.name, l.name]), ui.wLesson) +
+    '<div class="lbl">KONU (isteğe bağlı)</div>' + topicInput('wTopic', ui.wExam, ui.wLesson) +
+    '<div class="lbl">NOT (isteğe bağlı)</div><input class="inp" data-inp="ui" data-k="wNote" value="' + esc(ui.wNote) + '" maxlength="120" placeholder="Nerede takıldın? Örn: işaret hatası">' +
+    '<button class="btn pr mega" data-act="wSave"' + (wPending ? '' : ' disabled') + '>Deftere ekle</button></section>';
+}
+function wBookView(act){
+  if (!act.length) return '<div class="empty">Defterin boş. Bir yanlış ekleyince burada görünür.</div>';
+  const groups = {}; act.forEach(w => { (groups[w.exam + ' ' + w.lesson] = groups[w.exam + ' ' + w.lesson] || []).push(w); });
+  return Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([k, list]) => '<section class="card"><div class="ch"><h3>' + esc(k) + '</h3><span class="mu xs">' + list.length + ' soru</span></div><div class="wgrid">' +
+    list.sort((a, b) => a.due - b.due).map(w => '<div class="witem"><img data-wimg="' + w.id + '" alt=""><div class="xs"><b>' + esc(w.topic || 'Konusuz') + '</b><div class="mu">' + (w.stage + 1) + '/3 · ' + nextDueText([w]) + '</div></div><button class="lkb xs" data-act="wDel" data-v="' + w.id + '">Sil</button></div>').join('') + '</div></section>').join('');
+}
+async function hydrateImgs(){ for (const im of document.querySelectorAll('img[data-wimg]')){ if (im.src) continue; const u = await imgUrl(im.dataset.wimg); if (u) im.src = u; else im.replaceWith(Object.assign(document.createElement('div'), {className:'wimg nophoto', textContent:'Fotoğraf bu telefonda yok'})); } }
+document.addEventListener('change', async e => {
+  const el = e.target; if (!el.dataset || !el.dataset.wfile || !el.files || !el.files[0]) return;
+  try { const b = await compressImage(el.files[0]); if (wPending) URL.revokeObjectURL(wPending.url); wPending = {blob:b, url:URL.createObjectURL(b)}; render(); }
+  catch (x) { toast('Fotoğraf okunamadı', 'bad'); }
+});
+function wSchedule(w, ok){
+  const today = sod(Date.now());
+  if (ok){ w.stage++; if (w.stage >= W_STAGES.length){ w.solvedAt = Date.now(); return 'grad'; } w.due = today + W_STAGES[w.stage] * DAY; return 'next'; }
+  w.stage = 0; w.fails = (w.fails || 0) + 1; w.due = today + DAY; return 'again';
+}
+
+/* =========================================================
+   2) ZAMAN ATLAMALI VİDEO
+   ========================================================= */
+const TL = {
+  on:false, stream:null, video:null, frames:[], iv:2000, timer:null, facing:'environment', t0:0, meta:null, building:false,
+  supported(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream); },
+  async start(){
+    if (!this.supported()){ toast('Bu tarayıcı video kaydını desteklemiyor', 'bad'); return; }
+    try { this.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:this.facing, width:{ideal:1280}, height:{ideal:720}}, audio:false}); }
+    catch (e) { toast('Kamera açılamadı. Kamera iznini kontrol et.', 'bad'); return; }
+    if (!this.video){ this.video = document.createElement('video'); this.video.playsInline = true; this.video.muted = true; this.video.setAttribute('playsinline', ''); }
+    this.video.srcObject = this.stream; try { await this.video.play(); } catch (e) {}
+    if (!this.on){ this.frames = []; this.iv = 2000; this.t0 = Date.now(); this.meta = SES ? {exam:SES.exam, lesson:SES.lesson} : {exam:'', lesson:''}; }
+    this.on = true; clearTimeout(this.timer); this.loop(); this.mount();
+  },
+  async flip(){ this.facing = this.facing === 'environment' ? 'user' : 'environment'; this.stopTracks(); await this.start(); },
+  loop(){ this.timer = setTimeout(() => { this.grab(); if (this.on) this.loop(); }, this.iv); },
+  grab(){
+    const s = SES, v = this.video; if (!s || !v || !v.videoWidth || document.hidden) return;
+    if (s.pauseStart || (s.type === 'pomo' && s.phase !== 'work')) return;
+    const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth), c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(v, 0, 0, w, h);
+    c.toBlob(b => { if (!b) return; this.frames.push({b, t:Date.now()}); if (this.frames.length >= 900){ this.frames = this.frames.filter((_, i) => i % 2 === 0); this.iv *= 2; } const n = $('#tlN'); if (n) n.textContent = this.frames.length; }, 'image/jpeg', 0.72);
+  },
+  stopTracks(){ if (this.stream) this.stream.getTracks().forEach(t => t.stop()); this.stream = null; },
+  stop(){ this.on = false; clearTimeout(this.timer); this.stopTracks(); },
+  mount(){
+    const box = $('#ovArena .in'); if (!box || !SES) return;
+    const s = SES; if (s.type === 'match' || s.phase === 'done' || (s.type === 'match' && s.phase === 'entry')) return;
+    let el = $('#tlCard'); if (!el){ el = document.createElement('section'); el.id = 'tlCard'; el.className = 'card tlcard'; const top = box.querySelector('.atop'); top ? top.after(el) : box.prepend(el); }
+    if (!this.on){ el.innerHTML = '<button class="btn s gh w" data-act="tlStart">Zaman atlamalı video kaydet</button><div class="mu xs" style="text-align:center;margin-top:4px">Telefonu masana dik koy. Oturum bitince kısa bir videoya dönüşür.</div>'; return; }
+    el.innerHTML = '<div class="tlrow"><div class="tlv"></div><div style="flex:1"><b class="sm"><i class="rec"></i> Kaydediliyor</b><div class="mu xs"><span id="tlN">' + this.frames.length + '</span> kare · molada ve duraklatınca çekmez</div><div class="row" style="gap:6px;margin-top:6px"><button class="btn s" data-act="tlFlip">Kamerayı çevir</button><button class="btn s gh" data-act="tlStop">Kaydı bitir</button></div></div></div>';
+    el.querySelector('.tlv').appendChild(this.video); this.video.play().catch(() => {});
+  },
+  async finish(){
+    if (this.building) return; this.stop(); const fr = this.frames; this.frames = [];
+    if (fr.length < 12){ if (fr.length) toast('Video için çok az kare var, kayıt silindi', ''); return; }
+    this.building = true;
+    openModal({title:'Video hazırlanıyor', dismiss:false, body:'<p class="mu sm">Kareler birleştiriliyor, uygulamadan çıkma.</p><div class="bar" style="height:10px"><i id="tlProg" style="width:0%"></i></div>', buttons:[]});
+    try { const blob = await this.build(fr); this.building = false; this.showResult(blob, fr); }
+    catch (e) { this.building = false; closeModal(); toast('Video oluşturulamadı: ' + (e.message || 'hata'), 'bad'); }
+  },
+  async build(fr){
+    const b0 = await createImageBitmap(fr[0].b); const W = 720, H = Math.round(W * b0.height / b0.width / 2) * 2;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const fps = Math.min(30, Math.max(8, Math.round(fr.length / 20)));
+    const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+    const stream = c.captureStream(fps); const rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:4000000} : {}); const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(r => { rec.onstop = r; });
+    const t0 = fr[0].t, total = fr[fr.length - 1].t - t0, label = (this.meta.exam + ' ' + this.meta.lesson).trim();
+    try { await document.fonts.load('800 40px "Bricolage Grotesque"'); } catch (e) {}
+    const draw = (bmp, el, end) => {
+      g.drawImage(bmp, 0, 0, W, H);
+      const gr = g.createLinearGradient(0, H - 170, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.7)'); g.fillStyle = gr; g.fillRect(0, H - 170, W, 170);
+      g.fillStyle = '#fff'; g.font = '800 ' + Math.round(W / 9) + 'px "Bricolage Grotesque", system-ui, sans-serif'; g.textBaseline = 'alphabetic';
+      g.fillText(clockText(el), 28, H - 40);
+      g.font = '700 ' + Math.round(W / 26) + 'px "Bricolage Grotesque", system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,.9)';
+      if (label) g.fillText(label, 30, H - 40 - W / 9);
+      g.textAlign = 'right'; g.fillStyle = '#ffd83a'; g.fillText('YKS Arena', W - 26, H - 40); g.textAlign = 'left';
+      if (end){ g.fillStyle = 'rgba(17,20,26,.72)'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffd83a'; g.font = '800 ' + Math.round(W / 8) + 'px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(fmtMin(total / MIN), W / 2, H / 2); g.fillStyle = '#fff'; g.font = '700 ' + Math.round(W / 22) + 'px "Bricolage Grotesque", system-ui, sans-serif'; g.fillText(label ? label + ' çalıştım' : 'odaklandım', W / 2, H / 2 + W / 12); g.textAlign = 'left'; }
+    };
+    rec.start(250);
+    for (let i = 0; i < fr.length; i++){
+      const bmp = i === 0 ? b0 : await createImageBitmap(fr[i].b); draw(bmp, fr[i].t - t0, false); if (bmp.close) bmp.close();
+      const p = $('#tlProg'); if (p) p.style.width = (i / fr.length * 100).toFixed(0) + '%';
+      await sleep(1000 / fps);
+    }
+    const last = await createImageBitmap(fr[fr.length - 1].b); for (let k = 0; k < fps * 2; k++){ draw(last, total, true); await sleep(1000 / fps); }
+    rec.stop(); await done; stream.getTracks().forEach(t => t.stop());
+    return new Blob(chunks, {type:(mime || 'video/webm').split(';')[0]});
+  },
+  showResult(blob, fr){
+    const url = URL.createObjectURL(blob), ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    window._tlBlob = blob; window._tlName = 'yks-arena-' + dk(Date.now()) + '.' + ext;
+    openModal({title:'Videon hazır', body:'<video src="' + url + '" class="tlres" controls playsinline autoplay muted loop></video><p class="mu xs">' + fmtMin((fr[fr.length - 1].t - fr[0].t) / MIN) + ' çalışma, ' + fr.length + ' kare. Kapatırsan video silinir, önce kaydet ya da paylaş.</p>',
+      buttons:[{l:'Paylaş / kaydet', c:'pr', f:() => { shareOrDownload(window._tlBlob, window._tlName, 'YKS Arena ile çalıştım'); return false; }}, {l:'Kapat', c:'gh', f:() => { URL.revokeObjectURL(url); window._tlBlob = null; }}]});
+  }
+};
+function clockText(ms){ const m = Math.floor(ms / MIN); return Math.floor(m / 60) + ':' + pad(m % 60); }
+
+/* =========================================================
+   3) YIL ÖZETİ
+   ========================================================= */
+function yearStats(y){
+  const a = new Date(y, 0, 1).getTime(), b = new Date(y + 1, 0, 1).getTime();
+  const rs = R.filter(r => valid(r) && r.ts >= a && r.ts < b); if (!rs.length) return null;
+  const min = rs.reduce((x, r) => x + (r.sureDk || 0), 0);
+  const days = [...new Set(rs.map(r => dk(r.ts)))].sort();
+  let best = 0, run = 0, prev = null; days.forEach(d => { const t = new Date(d).getTime(); run = prev !== null && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = t; });
+  const byL = {}; rs.forEach(r => { if (r.mod === 'deneme') return; const k = r.sinav + ' ' + r.ders; byL[k] = (byL[k] || 0) + (r.sureDk || 0); });
+  const lessons = Object.entries(byL).sort((p, q) => q[1] - p[1]);
+  const hours = Array(24).fill(0); rs.forEach(r => { hours[new Date(r.startTs || r.ts).getHours()] += r.sureDk || 0; });
+  const bh = hours.indexOf(Math.max(...hours));
+  const months = Array(12).fill(0); rs.forEach(r => { months[new Date(r.ts).getMonth()] += r.sureDk || 0; });
+  const bm = months.indexOf(Math.max(...months));
+  const longest = rs.reduce((p, r) => (r.sureDk || 0) > (p.sureDk || 0) ? r : p, rs[0]);
+  const q = rs.filter(r => r.mod === 'mac' || r.mod === 'deneme').reduce((x, r) => x + (r.dogru || 0) + (r.yanlis || 0) + (r.bos || 0), 0);
+  const den = rs.filter(r => r.mod === 'deneme').length;
+  const chal = Object.values(M.challenges || {}).reduce((x, c) => x + (c.done || 0), 0);
+  return {y, min, n:rs.length, days:days.length, best, lessons, bh, hours, bm, months, longest, q, den, chal, lv:levelInfo(M.xp).lv, wr:wrongs().filter(w => w.solvedAt && new Date(w.solvedAt).getFullYear() === y).length};
+}
+const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+function hourType(h){ return h >= 22 || h < 4 ? 'Gece kuşu' : h < 11 ? 'Sabahçı' : h < 17 ? 'Gündüz çalışanı' : 'Akşamcı'; }
+const WRAP = {cards:[], i:0, st:null};
+async function openWrap(y){
+  const st = yearStats(y); if (!st){ toast(y + ' yılında kayıt yok', 'bad'); return; }
+  try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('600 40px "Caveat"')]); } catch (e) {}
+  WRAP.st = st; WRAP.cards = wrapCards(st).map(fn => { const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; fn(c.getContext('2d')); return c; }); WRAP.i = 0;
+  let el = $('#wrapOv'); if (!el){ el = document.createElement('div'); el.id = 'wrapOv'; document.body.appendChild(el); }
+  el.className = 'wrapov on'; showWrap();
+}
+function showWrap(){
+  const el = $('#wrapOv'), n = WRAP.cards.length;
+  el.innerHTML = '<div class="wbars">' + WRAP.cards.map((_, i) => '<i class="' + (i <= WRAP.i ? 'on' : '') + '"></i>').join('') + '</div><img src="' + WRAP.cards[WRAP.i].toDataURL('image/png') + '" alt="Yıl özeti kartı ' + (WRAP.i + 1) + '/' + n + '"><div class="wtap l" data-act="wrapPrev"></div><div class="wtap r" data-act="wrapNext"></div>' +
+    '<div class="wbtns"><button class="btn s" data-act="wrapShare">Bu kartı paylaş</button><button class="btn s gh" data-act="wrapClose">Kapat</button></div>';
+}
+function paper(g, dark){
+  g.fillStyle = dark ? '#11141a' : '#f5f6f8'; g.fillRect(0, 0, 1080, 1920);
+  g.strokeStyle = dark ? 'rgba(142,164,255,.07)' : 'rgba(35,70,216,.08)'; g.lineWidth = 2;
+  for (let x = 0; x <= 1080; x += 54){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1920); g.stroke(); }
+  for (let y = 0; y <= 1920; y += 54){ g.beginPath(); g.moveTo(0, y); g.lineTo(1080, y); g.stroke(); }
+  g.fillStyle = dark ? '#8ea4ff' : '#2346d8'; g.font = '800 40px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('YKS Arena', 90, 150);
+  g.fillStyle = dark ? '#9199aa' : '#646c7e'; g.font = '700 36px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = 'right'; g.fillText(WRAP.st.y + ' özeti', 990, 150); g.textAlign = 'left';
+}
+function F(w, s){ return w + ' ' + s + 'px "Bricolage Grotesque", system-ui, sans-serif'; }
+function hl(g, x, y, w, h){ g.save(); g.fillStyle = '#ffd83a'; g.translate(x, y); g.rotate(-0.015); g.fillRect(0, 0, w, h); g.restore(); }
+function note(g, t, x, y, col = '#d23b3b'){ g.fillStyle = col; g.font = '600 64px "Caveat", cursive'; g.fillText(t, x, y); }
+function wrapText(g, t, x, y, maxW, lh){ const words = t.split(' '); let line = ''; for (const w of words){ const tt = line ? line + ' ' + w : w; if (g.measureText(tt).width > maxW && line){ g.fillText(line, x, y); y += lh; line = w; } else line = tt; } if (line) g.fillText(line, x, y); return y; }
+function wrapCards(s){
+  const ink = '#1b2130', blue = '#2346d8', mu = '#646c7e', hrs = Math.floor(s.min / 60);
+  const top = s.lessons.slice(0, 3), maxL = top.length ? top[0][1] : 1;
+  return [
+    g => { paper(g); g.fillStyle = mu; g.font = F(700, 56); g.fillText((P.name || 'Oyuncu') + ',', 90, 520, 900); g.fillStyle = ink; g.font = F(800, 92); g.fillText('bu yıl toplam', 90, 640);
+      g.font = F(800, 330); const t = String(hrs); const w = g.measureText(t).width; hl(g, 80, 760, w + 40, 230); g.fillStyle = ink; g.fillText(t, 100, 990);
+      g.font = F(800, 96); g.fillText('saat çalıştın', 90, 1130); g.fillStyle = mu; g.font = F(600, 48); g.fillText(s.n + ' oturum, ' + s.days + ' farklı gün', 90, 1220);
+      note(g, 'kaydırmaya devam et →', 90, 1720, blue); },
+    g => { paper(g); g.fillStyle = ink; g.font = F(800, 84); g.fillText('Masaya oturduğun', 90, 520); g.fillText('gün sayısı', 90, 620);
+      g.font = F(800, 280); hl(g, 80, 700, g.measureText(String(s.days)).width + 40, 200); g.fillStyle = ink; g.fillText(String(s.days), 100, 900);
+      g.fillStyle = blue; g.font = F(800, 72); g.fillText('En uzun serin', 90, 1160); g.fillStyle = ink; g.font = F(800, 200); g.fillText(s.best + ' gün', 90, 1360);
+      note(g, s.best >= 30 ? 'bu bir alışkanlık artık' : s.best >= 7 ? 'bir haftayı devirdin' : 'seneye daha uzunu', 90, 1520); },
+    g => { paper(g); g.fillStyle = ink; g.font = F(800, 84); g.fillText('En çok vakit', 90, 480); g.fillText('ayırdığın ders', 90, 580);
+      if (top.length){ g.font = F(800, top[0][0].length > 14 ? 92 : 120); const tw = Math.min(900, g.measureText(top[0][0]).width); hl(g, 80, 650, tw + 40, 150); g.fillStyle = ink; g.fillText(top[0][0], 100, 770, 900);
+        g.fillStyle = mu; g.font = F(600, 52); g.fillText(fmtMin(top[0][1]), 100, 860);
+        top.forEach(([n, m], i) => { const y = 1060 + i * 210; g.fillStyle = ink; g.font = F(700, 48); g.fillText((i + 1) + '. ' + n, 90, y, 900); g.fillStyle = '#dde2ea'; g.fillRect(90, y + 30, 900, 40); g.fillStyle = i ? '#8ea4ff' : blue; g.fillRect(90, y + 30, 900 * m / maxL, 40); g.fillStyle = mu; g.font = F(600, 38); g.fillText(fmtMin(m), 90, y + 120); }); }
+      else { g.fillStyle = mu; g.font = F(600, 52); g.fillText('Bu yıl sadece deneme girdin.', 90, 800); } },
+    g => { paper(g, true); g.fillStyle = '#e8ebf1'; g.font = F(800, 84); g.fillText('Sen bir', 90, 520); g.font = F(800, 130); g.fillStyle = '#ffd83a'; g.fillText(hourType(s.bh).toLowerCase() + 'sun', 90, 680, 920);
+      g.fillStyle = '#9199aa'; g.font = F(600, 52); g.fillText('En verimli saatin ' + pad(s.bh) + ':00 civarı', 90, 790);
+      const mx = Math.max(...s.hours) || 1; s.hours.forEach((v, h) => { const bh = 520 * v / mx; g.fillStyle = h === s.bh ? '#ffd83a' : '#8ea4ff'; g.globalAlpha = h === s.bh ? 1 : .55; g.fillRect(90 + h * 37.5, 1500 - bh, 26, bh); }); g.globalAlpha = 1;
+      g.fillStyle = '#9199aa'; g.font = F(600, 34); ['00', '06', '12', '18'].forEach((t, i) => g.fillText(t, 90 + i * 225, 1560)); },
+    g => { paper(g); g.fillStyle = ink; g.font = F(800, 84); g.fillText('En uzun oturumun', 90, 520); g.font = F(800, 220); const t = fmtMin(s.longest.sureDk || 0); g.font = F(800, t.length > 8 ? 150 : 220); hl(g, 80, 600, Math.min(940, g.measureText(t).width + 40), 200); g.fillStyle = ink; g.fillText(t, 100, 780, 920);
+      g.fillStyle = mu; g.font = F(600, 48); g.fillText(dk(s.longest.ts) + ' · ' + (s.longest.ders || ''), 90, 870, 900);
+      g.fillStyle = blue; g.font = F(800, 72); g.fillText('En güçlü ayın', 90, 1150); g.fillStyle = ink; g.font = F(800, 170); g.fillText(MONTHS[s.bm], 90, 1330); g.fillStyle = mu; g.font = F(600, 48); g.fillText(fmtMin(s.months[s.bm]) + ' çalıştın', 90, 1420); },
+    g => { paper(g); const rows = [[s.q, 'soru çözdün'], [s.den, 'deneme girdin'], [s.chal, 'büyük challenge bitirdin'], [s.wr, 'yanlışını defterden düşürdün']].filter(r => r[0] > 0);
+      g.fillStyle = ink; g.font = F(800, 84); g.fillText('Bir de bunlar var', 90, 480);
+      (rows.length ? rows : [[s.n, 'oturum tamamladın']]).forEach(([v, l], i) => { const y = 700 + i * 290; g.font = F(800, 170); g.fillStyle = i % 2 ? blue : ink; g.fillText(String(v), 90, y); g.fillStyle = mu; g.font = F(700, 52); g.fillText(l, 90, y + 80); }); },
+    g => { paper(g, true); g.fillStyle = '#e8ebf1'; g.font = F(800, 90); g.fillText(P.name || 'Oyuncu', 90, 480, 900); g.fillStyle = '#9199aa'; g.font = F(600, 48); g.fillText('seviye ' + s.lv + ' · ' + s.y, 90, 560);
+      const grid = [[hrs + ' sa', 'toplam'], [s.days + '', 'aktif gün'], [s.best + ' gün', 'en uzun seri'], [top.length ? top[0][0].replace(/^(TYT|AYT) /, '') : '-', 'favori ders']];
+      grid.forEach(([v, l], i) => { const x = 90 + (i % 2) * 470, y = 800 + Math.floor(i / 2) * 330; g.strokeStyle = '#2b313d'; g.lineWidth = 4; g.strokeRect(x, y - 150, 430, 270); g.fillStyle = '#ffd83a'; g.font = F(800, v.length > 8 ? 60 : 90); g.fillText(v, x + 30, y, 380); g.fillStyle = '#9199aa'; g.font = F(600, 40); g.fillText(l, x + 30, y + 70); });
+      g.fillStyle = '#8ea4ff'; g.font = F(700, 44); g.fillText('Sen de katıl:', 90, 1600); g.fillStyle = '#e8ebf1'; g.font = F(600, 36); wrapText(g, APP_URL.replace(/^https?:\/\//, ''), 90, 1660, 900, 44);
+      note(g, 'seneye daha da iyisi', 90, 1820, '#ff8a80'); }
+  ];
+}
+
+/* =========================================================
+   4) ARKADAŞLAR: LİG + CANLI ODA + DÜELLO (Firestore)
+   ========================================================= */
+const FV = () => firebase.firestore.FieldValue;
+const Social = {
+  started:false, starting:false, me:null, code:null, friends:{}, denied:{}, watch:{}, invites:[], duelsIn:[], err:null, pubT:null, lastLive:null, lastLivePing:0,
+  db(){ return firebase.firestore(); },
+  ref(u){ return this.db().collection('profiles').doc(u || Cloud.user.uid); },
+  async start(){
+    if (this.started || this.starting || !Cloud.user) return; this.starting = true; this.err = null;
+    const me = Cloud.user.uid;
+    try {
+      const snap = await this.ref().get(); let d = snap.exists ? snap.data() : null;
+      let code = d && d.code; if (!code) code = await this.makeCode(me);
+      this.code = code;
+      await this.ref().set(Object.assign(this.stats(), {code}, d ? {} : {friends:[]}), {merge:true});
+      this.ref().onSnapshot(s => { this.me = s.data() || {}; this.syncWatch(); softRender(); }, e => { this.err = e.code || e.message; softRender(); });
+      this.db().collection('invites').where('to', '==', me).onSnapshot(q => { this.invites = q.docs.map(x => Object.assign({id:x.id}, x.data())); this.cleanInvites(); softRender(); }, () => {});
+      this.db().collection('duels').where('b', '==', me).onSnapshot(q => { const before = this.duelsIn.length; this.duelsIn = q.docs.map(x => Object.assign({id:x.id}, x.data())).filter(x => x.status === 'pending' && Date.now() - (x.created || 0) < 30 * MIN); if (this.duelsIn.length > before){ const x = this.duelsIn[this.duelsIn.length - 1]; toast((x.an || 'Bir arkadaşın') + ' seni ' + x.mins + ' dakikalık düelloya çağırıyor', 'gold'); vib([80, 40, 80]); } softRender(); }, () => {});
+      Duel.resume();
+      this.started = true;
+    } catch (e) { this.err = e.code || e.message || 'hata'; }
+    this.starting = false; softRender();
+  },
+  async makeCode(me){
+    const AL = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (let i = 0; i < 8; i++){ const c = Array.from({length:6}, () => AL[Math.floor(Math.random() * AL.length)]).join(''); try { await this.db().collection('codes').doc(c).set({uid:me}); return c; } catch (e) {} }
+    throw new Error('Kod üretilemedi');
+  },
+  stats(){
+    const now = Date.now(), w0 = sow(now);
+    return {name:P.name || 'Oyuncu', avatar:P.avatar || '🦊', weekKey:dk(w0), weekMin:Math.round(R.filter(r => valid(r) && r.ts >= w0).reduce((a, r) => a + (r.sureDk || 0), 0)), dayKey:dk(now), dayMin:Math.round(todayMin()), streak:curStreak(), lv:levelInfo(M.xp).lv, updatedAt:now};
+  },
+  publishSoon(){ if (!this.started) return; clearTimeout(this.pubT); this.pubT = setTimeout(() => this.ref().set(this.stats(), {merge:true}).catch(() => {}), 3000); },
+  live(force){
+    if (!this.started) return; const s = SES;
+    const l = s && s.type !== 'match' || (s && s.type === 'match' && s.phase !== 'entry') ? {t:s.type, exam:s.exam, lesson:s.lesson, since:s.startTs, duel:!!s.duel, brk:s.type === 'pomo' && s.phase !== 'work' || !!s.pauseStart} : null;
+    const key = JSON.stringify(l && [l.t, l.exam, l.lesson, l.brk]);
+    if (!force && key === this.lastLive && (!l || Date.now() - this.lastLivePing < 5 * MIN)) return;
+    this.lastLive = key; this.lastLivePing = Date.now();
+    this.ref().set({live:l ? Object.assign(l, {ping:Date.now()}) : null, updatedAt:Date.now()}, {merge:true}).catch(() => {});
+  },
+  syncWatch(){
+    const list = (this.me && this.me.friends) || [];
+    list.forEach(u => { if (this.watch[u]) return; this.watch[u] = this.ref(u).onSnapshot(s => { delete this.denied[u]; this.friends[u] = s.data() || null; softRender(); }, () => { this.denied[u] = true; delete this.watch[u]; softRender(); setTimeout(() => { if ((this.me.friends || []).includes(u) && !this.watch[u]) this.syncWatch(); }, 60000); }); });
+    Object.keys(this.watch).forEach(u => { if (!list.includes(u)){ this.watch[u](); delete this.watch[u]; delete this.friends[u]; } });
+  },
+  cleanInvites(){ const f = (this.me && this.me.friends) || []; this.invites.filter(i => f.includes(i.from)).forEach(i => this.db().collection('invites').doc(i.id).delete().catch(() => {})); this.invites = this.invites.filter(i => !f.includes(i.from)); },
+  async add(code){
+    code = (code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6){ toast('Kod 6 karakter olmalı', 'bad'); return; }
+    if (code === this.code){ toast('Bu senin kendi kodun', 'bad'); return; }
+    try {
+      const s = await this.db().collection('codes').doc(code).get(); if (!s.exists){ toast('Bu kodla biri bulunamadı', 'bad'); return; }
+      const u = s.data().uid, me = Cloud.user.uid;
+      await this.ref().update({friends:FV().arrayUnion(u)});
+      await this.db().collection('invites').doc(me + '_' + u).set({from:me, to:u, fromName:P.name || 'Oyuncu', fromAvatar:P.avatar || '🦊', at:Date.now()}).catch(() => {});
+      ui.frCode = ''; toast('İstek gönderildi. O da kabul edince ligde görünecek.', 'ok');
+    } catch (e) { toast('Eklenemedi: ' + (e.code || e.message), 'bad'); }
+  },
+  async accept(id){ const i = this.invites.find(x => x.id === id); if (!i) return; try { await this.ref().update({friends:FV().arrayUnion(i.from)}); await this.db().collection('invites').doc(id).delete(); toast(i.fromName + ' artık arkadaşın', 'ok'); } catch (e) { toast('Olmadı: ' + (e.code || e.message), 'bad'); } },
+  async reject(id){ try { await this.db().collection('invites').doc(id).delete(); } catch (e) {} },
+  async remove(u){ try { await this.ref().update({friends:FV().arrayRemove(u)}); } catch (e) {} },
+  isLive(f){ return f && f.live && Date.now() - (f.live.ping || 0) < 12 * MIN; },
+  weekMin(f){ return f && f.weekKey === dk(sow(Date.now())) ? f.weekMin || 0 : 0; },
+  liveFriends(){ return Object.values(this.friends).filter(f => this.isLive(f)); }
+};
+function softRender(){ if (SES || document.activeElement && document.activeElement.matches('input,textarea,select')) return; if (ui.view === 'friends' || ui.view === 'home') render(); }
+
+/* ---------- DÜELLO ---------- */
+const Duel = {
+  id:null, d:null, unsub:null, hb:null, startT:null,
+  col(){ return firebase.firestore().collection('duels'); },
+  side(d){ return d.a === Cloud.user.uid ? 'a' : 'b'; },
+  async create(u, mins){
+    if (SES){ toast('Önce mevcut oturumu bitir', 'bad'); return; }
+    const f = Social.friends[u] || {}; const me = Cloud.user.uid;
+    try { const r = await this.col().add({a:me, b:u, an:P.name || 'Oyuncu', bn:f.name || 'Arkadaş', aa:P.avatar || '🦊', ba:f.avatar || '🦊', mins, status:'pending', created:Date.now()}); this.watch(r.id); toast('Davet gönderildi. ' + (f.name || 'Arkadaşın') + ' kabul edince 15 saniyelik geri sayım başlar.', 'ok'); }
+    catch (e) { toast('Düello açılamadı: ' + (e.code || e.message), 'bad'); }
+  },
+  async accept(id){ if (SES){ toast('Önce mevcut oturumu bitir', 'bad'); return; } try { await this.col().doc(id).update({status:'go', startAt:Date.now() + 15000}); this.watch(id); } catch (e) { toast('Kabul edilemedi', 'bad'); } },
+  async decline(id){ try { await this.col().doc(id).update({status:'no'}); } catch (e) {} },
+  async cancel(){ if (!this.id) return; try { await this.col().doc(this.id).update({status:'no'}); } catch (e) {} this.stop(); render(); },
+  watch(id){
+    this.stop(); this.id = id; Store.save('duelId', id);
+    this.unsub = this.col().doc(id).onSnapshot(s => { this.d = Object.assign({id}, s.data()); this.onChange(); }, () => this.stop());
+  },
+  resume(){ const id = Store.get('duelId', null); if (id) this.watch(id); },
+  stop(){ if (this.unsub) this.unsub(); this.unsub = null; clearInterval(this.hb); this.hb = null; clearTimeout(this.startT); this.id = null; this.d = null; Store.remove('duelId'); const cd = $('#duelCd'); if (cd) cd.remove(); },
+  onChange(){
+    const d = this.d; if (!d) return; const s = this.side(d), o = s === 'a' ? 'b' : 'a';
+    if (d.status === 'no'){ if (!SES || !SES.duel) { toast('Düello iptal edildi', ''); this.stop(); softRender(); } return; }
+    if (d.status === 'pending' && Date.now() - d.created > 30 * MIN){ this.stop(); return; }
+    if (d.status === 'go' && !d['r' + s] && !(SES && SES.duel === d.id)){
+      if (!SES){ const wait = Math.max(0, d.startAt - Date.now()); if (!this.startT){ this.countdown(); this.startT = setTimeout(() => this.begin(), wait); } }
+    }
+    if (SES && SES.duel === d.id && !this.hb){ this.hb = setInterval(() => this.beat(), 20000); this.beat(); }
+    this.settle(); this.mount(); softRender();
+  },
+  countdown(){
+    let el = $('#duelCd'); if (!el){ el = document.createElement('div'); el.id = 'duelCd'; el.className = 'duelcd'; document.body.appendChild(el); }
+    const d = this.d, s = this.side(d), o = s === 'a' ? 'b' : 'a';
+    const upd = () => { const n = Math.ceil((d.startAt - Date.now()) / 1000); if (n <= 0 || !$('#duelCd')){ el.remove(); return; } el.innerHTML = '<div class="in"><div class="mu">Düello · ' + d.mins + ' dk</div><div class="vs">' + esc(d[s + 'a'] || '') + ' <span>vs</span> ' + esc(d[o + 'a'] || '') + '</div><div class="n">' + n + '</div><div class="mu sm">Uygulamadan çıkan ya da duraklatan kaybeder.</div></div>'; setTimeout(upd, 250); };
+    upd();
+  },
+  begin(){
+    this.startT = null; const d = this.d; if (!d || SES) return;
+    startFocus({exam:ui.fExam, lesson:ui.fLesson || (fixLesson('f')[0] || {}).name, min:d.mins, kalkan:true, topic:'Düello'});
+    if (SES){ SES.duel = d.id; saveSes(); renderOverlays(); if (!this.hb) this.hb = setInterval(() => this.beat(), 20000); this.beat(); }
+  },
+  beat(){ const d = this.d; if (!d || !SES || SES.duel !== d.id) return; const s = this.side(d); this.col().doc(d.id).update({['p' + s]:Date.now()}).catch(() => {}); },
+  report(res){ const d = this.d; if (!d) return; const s = this.side(d); if (d['r' + s]) return; d['r' + s] = res; this.col().doc(d.id).update({['r' + s]:res, ['t' + s]:Date.now()}).catch(() => {}); this.settle(); },
+  oppState(d){ const s = this.side(d), o = s === 'a' ? 'b' : 'a'; if (d['r' + o]) return d['r' + o]; if (d.status === 'go' && Date.now() > d.startAt + 60000 && Date.now() - (d['p' + o] || d.startAt) > 75000) return 'gone'; return d.status === 'go' ? 'on' : 'wait'; },
+  result(d){
+    const s = this.side(d), mine = d['r' + s], th = this.oppState(d);
+    const tf = th === 'fail' || th === 'gone';
+    if (mine === 'fail' && !tf) return 'lose';
+    if (tf && mine !== 'fail') return 'win';
+    if (mine === 'fail' && tf) return (d['t' + s] || 0) < (d['t' + (s === 'a' ? 'b' : 'a')] || Infinity) ? 'lose' : 'win';
+    if (mine === 'done' && th === 'done') return 'draw';
+    return null;
+  },
+  settle(){
+    const d = this.d; if (!d || d.status !== 'go') return; M.duels = M.duels || {}; if (M.duels[d.id]) return;
+    const r = this.result(d); if (!r) return;
+    const xp = {win:100, draw:40, lose:10}[r]; M.duels[d.id] = {r, at:Date.now(), vs:d[(this.side(d) === 'a' ? 'b' : 'a') + 'n']}; M.xp += xp; M.cnt.duelWins = (M.cnt.duelWins || 0) + (r === 'win' ? 1 : 0); saveM();
+    const vs = M.duels[d.id].vs;
+    if (r === 'win'){ confetti(80); bigText('Düelloyu kazandın!'); toast(vs + ' bıraktı. Kazandın, +' + xp + ' XP. İstersen çalışmaya devam et.', 'gold'); }
+    else if (r === 'draw'){ toast('Berabere! İkiniz de sonuna kadar gittiniz. +' + xp + ' XP', 'gold'); confetti(40); }
+    else toast('Düelloyu ' + vs + ' kazandı. Yine de +' + xp + ' XP', 'bad');
+    if (!SES || SES.duel !== d.id){ setTimeout(() => this.stop(), 1500); }
+  },
+  mount(){
+    const box = $('#ovArena .in'); const d = this.d; if (!box || !SES || !d || SES.duel !== d.id) return;
+    box.querySelectorAll('[data-act="pauseSes"]').forEach(b => b.remove());
+    let el = $('#duelBox'); if (!el){ el = document.createElement('section'); el.id = 'duelBox'; el.className = 'card duelbox'; const top = box.querySelector('.atop'); top ? top.after(el) : box.prepend(el); }
+    const s = this.side(d), o = s === 'a' ? 'b' : 'a', st = this.oppState(d), res = M.duels && M.duels[d.id];
+    const txt = {on:'hâlâ çalışıyor', wait:'bekleniyor', done:'bitirdi', fail:'bıraktı', gone:'uygulamadan çıktı'}[st];
+    el.innerHTML = '<div class="row"><b style="flex:1">Düello · ' + d.mins + ' dk</b>' + (res ? '<span class="pill">' + {win:'Kazandın', draw:'Berabere', lose:'Kaybettin'}[res.r] + '</span>' : '') + '</div><div class="vsr"><span>' + esc(d[s + 'a']) + ' Sen</span><span class="' + (st === 'on' ? '' : st === 'done' ? 'ok' : 'bad') + '">' + esc(d[o + 'a']) + ' ' + esc(d[o + 'n']) + ': ' + txt + '</span></div>';
+  }
+};
+setInterval(() => {
+  const s = SES; if (!s || !s.duel || !Duel.d || Duel.d.id !== s.duel) return;
+  if (s.shieldBroken) Duel.report('fail');
+  else if (s.type === 'focus' && s.targetMs && Date.now() - s.startTs - (s.pausedMs || 0) >= s.targetMs) Duel.report('done');
+  Duel.settle(); Duel.mount();
+}, 1000);
+setInterval(() => { if (SES) Social.live(true); }, 5 * MIN);
+
+/* ---------- ARKADAŞLAR EKRANI ---------- */
+Object.assign(ui, {frCode:''});
+function vFriends(){
+  const back = backTo('me', 'Ben');
+  if (!Cloud.enabled()) return back + '<div class="empty">Arkadaş özellikleri için bulut bağlantısı gerekiyor.</div>';
+  if (!Cloud.user) return back + '<section class="card"><h3>Arkadaşlarınla çalış</h3><p class="mu sm">Haftalık lig, şu an kimin çalıştığını görme ve düello için Google ile giriş yapman gerekiyor. Arkadaşların sadece adını, avatarını ve çalışma süreni görür.</p><button class="btn pr w" data-act="gSignIn">' + gIcon() + ' Google ile giriş yap</button></section>';
+  if (!Social.started){ Social.start(); return back + '<div class="empty">' + (Social.err ? 'Bağlanılamadı (' + esc(Social.err) + '). İnterneti kontrol edip tekrar dene. <button class="btn s" data-act="frRetry">Tekrar dene</button>' : 'Arkadaşların yükleniyor…') + '</div>'; }
+  const me = Cloud.user.uid, list = (Social.me && Social.me.friends) || [];
+  const rows = [{u:me, f:Object.assign(Social.stats(), {live:SES ? {lesson:SES.lesson, exam:SES.exam, ping:Date.now()} : null}), you:true}].concat(list.filter(u => Social.friends[u]).map(u => ({u, f:Social.friends[u]}))).sort((a, b) => Social.weekMin(b.f) - Social.weekMin(a.f));
+  const pend = list.filter(u => !Social.friends[u]);
+  const live = rows.filter(r => !r.you && Social.isLive(r.f));
+  let h = back;
+  h += Social.invites.map(i => '<section class="card inv"><div class="row"><span class="av sm">' + esc(i.fromAvatar) + '</span><div style="flex:1"><b>' + esc(i.fromName) + '</b><div class="mu xs">seni arkadaş olarak ekledi</div></div><button class="btn s gh" data-act="frRej" data-v="' + i.id + '">Reddet</button><button class="btn s pr" data-act="frAcc" data-v="' + i.id + '">Kabul et</button></div></section>').join('');
+  h += Social.duelsIn.map(x => '<section class="card inv duelinv"><div class="row"><span class="av sm">' + esc(x.aa) + '</span><div style="flex:1"><b>' + esc(x.an) + ' düello istiyor</b><div class="mu xs">' + x.mins + ' dakika, uygulamadan çıkan kaybeder</div></div><button class="btn s gh" data-act="duelNo" data-v="' + x.id + '">Hayır</button><button class="btn s pr" data-act="duelYes" data-v="' + x.id + '">Kabul</button></div></section>').join('');
+  if (Duel.d && Duel.d.status === 'pending' && Duel.d.a === me) h += '<section class="card inv"><div class="row"><div style="flex:1"><b>' + esc(Duel.d.bn) + ' bekleniyor</b><div class="mu xs">' + Duel.d.mins + ' dakikalık düello daveti gönderildi</div></div><button class="btn s gh" data-act="duelCancel">İptal</button></div></section>';
+  if (Duel.d && Duel.d.status === 'go' && !SES && !(M.duels || {})[Duel.d.id] && !Duel.d['r' + Duel.side(Duel.d)]) h += '<section class="card inv duelinv"><div class="row"><div style="flex:1"><b>Düello hazır</b><div class="mu xs">' + Duel.d.mins + ' dakika</div></div><button class="btn s pr" data-act="duelGo">Başla</button></div></section>';
+  h += '<section class="card"><div class="ch"><h3>Şu an çalışanlar</h3><span class="mu xs">' + (live.length ? live.length + ' kişi' : '') + '</span></div>' + (live.length ? live.map(r => '<div class="liverow"><span class="av sm">' + esc(r.f.avatar) + '<i class="ldot' + (r.f.live.brk ? ' brk' : '') + '"></i></span><div style="flex:1"><b>' + esc(r.f.name) + '</b><div class="mu xs">' + esc(r.f.live.exam + ' ' + r.f.live.lesson) + (r.f.live.brk ? ' · molada' : '') + (r.f.live.duel ? ' · düelloda' : '') + '</div></div><span class="mu xs">' + fmtMin((Date.now() - r.f.live.since) / MIN) + '</span></div>').join('') : '<div class="mu sm">Şu an kimse çalışmıyor. İlk sen başla, arkadaşların seni burada görsün.</div>') + '</section>';
+  h += '<section class="card"><div class="ch"><h3>Haftalık lig</h3><span class="mu xs">pazartesi sıfırlanır</span></div>' + (rows.length < 2 ? '<div class="mu sm" style="margin-bottom:10px">Henüz arkadaşın yok. Kodunu paylaş ya da bir arkadaşının kodunu gir.</div>' : '') +
+    rows.map((r, i) => '<div class="lgrow' + (r.you ? ' you' : '') + '"><span class="rk">' + (i + 1) + '</span><span class="av sm">' + esc(r.f.avatar) + (Social.isLive(r.f) || r.you && SES ? '<i class="ldot"></i>' : '') + '</span><div style="flex:1;min-width:0"><b>' + esc(r.f.name) + (r.you ? ' (sen)' : '') + '</b><div class="mu xs">' + (r.f.streak || 0) + ' gün seri · seviye ' + (r.f.lv || 1) + '</div></div><b class="num">' + fmtMin(Social.weekMin(r.f)) + '</b>' + (r.you ? '' : '<button class="btn s" data-act="duelAsk" data-v="' + r.u + '" title="Düello">Düello</button>') + '</div>').join('') +
+    (pend.length ? '<div class="mu xs" style="margin-top:8px">Kabul bekleyen: ' + pend.length + ' kişi</div>' : '') + '</section>';
+  h += '<section class="card"><h3>Arkadaş ekle</h3><div class="mycode"><span class="mu xs">Senin kodun</span><b class="num">' + esc(Social.code || '------') + '</b><button class="btn s" data-act="frShare">Paylaş</button></div><div class="row" style="gap:8px;margin-top:10px"><input class="inp" data-inp="ui" data-k="frCode" value="' + esc(ui.frCode) + '" maxlength="8" placeholder="Arkadaşının kodu" lang="en" autocapitalize="characters" style="text-transform:uppercase;flex:1"><button class="btn pr" data-act="frAdd">Ekle</button></div><div class="mu xs" style="margin-top:8px">Arkadaşların sadece adını, avatarını, serini ve çalışma süreni görür. Kayıt detayların gizli kalır.</div></section>';
+  if (list.length) h += '<details class="card"><summary class="mu sm">Arkadaşları yönet</summary>' + list.map(u => '<div class="row" style="margin-top:8px"><span style="flex:1">' + esc((Social.friends[u] || {}).name || 'Kabul bekliyor') + '</span><button class="lkb xs" data-act="frRemove" data-v="' + u + '">Çıkar</button></div>').join('') + '</details>';
+  return h;
+}
+function homeSocialCard(){
+  if (!Social.started) return '';
+  const live = Social.liveFriends(), n = Social.invites.length + Social.duelsIn.length;
+  if (!live.length && !n) return '';
+  return '<button class="card socialcard" data-act="go" data-v="friends">' + (n ? '<b>' + (Social.duelsIn.length ? Social.duelsIn.length + ' düello daveti' : Social.invites.length + ' arkadaşlık isteği') + '</b>' : '') + (live.length ? '<div class="row"><span class="avs">' + live.slice(0, 4).map(f => '<span class="av sm">' + esc(f.avatar) + '</span>').join('') + '</span><span class="sm"><i class="ldot inl"></i> Şu an ' + live.length + ' arkadaşın çalışıyor</span></div>' : '') + '</button>';
+}
+
+/* =========================================================
+   KANCALAR (mevcut koda bağlanma)
+   ========================================================= */
+VIEWS.friends = vFriends;
+MODES.push(['yanlis', '', 'Yanlış Defteri', 'Yapamadığın soruları tekrar et']);
+{ const _r = render; render = function(){ _r(); hydrateImgs(); }; }
+{ const _ra = renderArena; renderArena = function(){ _ra(); TL.mount(); Duel.mount(); }; }
+{ const _ss = saveSes; saveSes = function(){ _ss(); Social.live(); }; }
+{ const _es = endSession; endSession = function(){ const s = SES; if (s && s.duel && Duel.d && Duel.d.id === s.duel){ const el = Date.now() - s.startTs - (s.pausedMs || 0); Duel.report(s.targetMs && el >= s.targetMs && !s.shieldBroken ? 'done' : 'fail'); setTimeout(() => { if (M.duels && M.duels[s.duel]) Duel.stop(); }, 2000); } _es(); if (TL.on || TL.frames.length){ TL.stop(); const go = () => { if ($('#modal').innerHTML.trim()) return setTimeout(go, 700); TL.finish(); }; setTimeout(go, 600); } Social.live(true); }; }
+{ const _oc = onCloudReady; onCloudReady = function(){ _oc(); if (Cloud.user) Social.start(); }; }
+{ const _sv = Store.save; Store.save = function(k, v){ const r = _sv.call(Store, k, v); if (k === 'records' || k === 'profile') Social.publishSoon(); return r; }; }
+Object.assign(A, {
+  wPass:el => { const w = wrongs().find(x => x.id === el.dataset.v); if (!w) return; const r = wSchedule(w, true); M.xp += r === 'grad' ? 15 : 5; saveM(); if (r === 'grad'){ confetti(40); toast('Bu soru defterden düştü! +15 XP', 'gold'); } else toast('Güzel. Sıradaki tekrar ' + W_STAGES[w.stage] + ' gün sonra. +5 XP', 'ok'); render(); },
+  wFail:el => { const w = wrongs().find(x => x.id === el.dataset.v); if (!w) return; wSchedule(w, false); saveM(); toast('Sorun değil. Yarın tekrar karşına çıkacak.', ''); render(); },
+  wSave:async () => { if (!wPending) return; const id = uid(); try { await IDB.put(id, wPending.blob); } catch (e) { toast('Fotoğraf kaydedilemedi: depolama dolu olabilir', 'bad'); return; }
+    imgUrls[id] = wPending.url; wPending = null; wrongs().push({id, exam:ui.wExam, lesson:ui.wLesson, topic:ui.wTopic.trim(), note:ui.wNote.trim(), created:Date.now(), stage:0, due:sod(Date.now()) + DAY, fails:0}); M.xp += 2; saveM();
+    ui.wTopic = ''; ui.wNote = ''; toast('Deftere eklendi. Yarın tekrar karşına çıkacak.', 'ok'); render(); },
+  wDel:async el => { if (!(await ask('Bu soru defterden silinecek.', 'Sil', true))) return; const w = wrongs().find(x => x.id === el.dataset.v); if (w){ w.del = true; IDB.del(w.id); } saveM(); render(); },
+  tlStart:() => TL.start(), tlStop:() => { TL.stop(); TL.mount(); TL.finish(); }, tlFlip:() => TL.flip(),
+  openWrap:el => openWrap(Number(el.dataset.v)),
+  wrapNext:() => { if (WRAP.i < WRAP.cards.length - 1){ WRAP.i++; showWrap(); } else A.wrapClose(); },
+  wrapPrev:() => { if (WRAP.i > 0){ WRAP.i--; showWrap(); } },
+  wrapClose:() => { const el = $('#wrapOv'); if (el) el.className = 'wrapov'; },
+  wrapShare:() => WRAP.cards[WRAP.i].toBlob(b => shareOrDownload(b, 'yks-arena-' + WRAP.st.y + '-' + (WRAP.i + 1) + '.png', 'YKS Arena ' + WRAP.st.y + ' özetim'), 'image/png'),
+  frRetry:() => { Social.err = null; Social.start(); render(); },
+  frAdd:() => Social.add(ui.frCode), frAcc:el => Social.accept(el.dataset.v), frRej:el => Social.reject(el.dataset.v),
+  frRemove:async el => { if (await ask('Bu kişi arkadaş listenden çıkarılacak.', 'Çıkar', true)) Social.remove(el.dataset.v); },
+  frShare:() => { const t = 'YKS Arena\'da benimle çalış. Arkadaş kodum: ' + Social.code + '\n' + APP_URL; if (navigator.share) navigator.share({text:t}).catch(() => {}); else { window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); } },
+  duelAsk:el => { const u = el.dataset.v, f = Social.friends[u] || {}; if (SES){ toast('Önce mevcut oturumu bitir', 'bad'); return; } if (Duel.d && Duel.d.status !== 'no'){ toast('Zaten açık bir düellon var', 'bad'); return; }
+    openModal({title:esc(f.name || 'Arkadaş') + ' ile düello', body:'<p class="mu sm">İkiniz aynı anda odak süresi başlatırsınız. Uygulamadan 10 saniyeden fazla çıkan ya da süreyi bitirmeden bırakan kaybeder. Kazanan 100 XP alır.</p><p class="mu xs">Ders olarak Çalış ekranında son seçtiğin ders kullanılır: <b>' + esc(ui.fExam + ' ' + (ui.fLesson || '')) + '</b></p>',
+      buttons:[25, 50, 90].map(m => ({l:m + ' dakika', c:m === 50 ? 'pr' : '', f:() => Duel.create(u, m)})).concat([{l:'Vazgeç', c:'gh'}])}); },
+  duelYes:el => Duel.accept(el.dataset.v), duelNo:el => Duel.decline(el.dataset.v), duelCancel:() => Duel.cancel(), duelGo:() => Duel.begin()
+});
 init();
 }
 </script>
