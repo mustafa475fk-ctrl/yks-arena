@@ -563,6 +563,18 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 .golden{background:var(--sf)!important;border-color:var(--ce)!important;box-shadow:inset 4px 0 0 var(--ce)}
 .combo,.boss{background:var(--sf)!important}
 </style>
+<style>
+.chalban{display:flex;align-items:center;gap:12px;text-align:left;width:100%;cursor:pointer;color:var(--tx);font:inherit;border:1.5px solid var(--tx)!important}
+.chalban>div{flex:1}.chalban b{font-size:17px}
+.peaks{display:flex;align-items:flex-end;gap:3px;height:40px}
+.peaks i{width:9px;border-radius:2px 2px 0 0;background:var(--sf3)}.peaks i.on{background:var(--ce);box-shadow:inset 0 0 0 1.2px #1b2130}
+.pips{display:inline-flex;gap:3px}.pips i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--tx);opacity:.35}.pips i.on{background:var(--tx);opacity:1}
+.chal.lv4{border:1.5px solid var(--tx)!important;background:linear-gradient(180deg,var(--sf),var(--sf2))}
+.chal.lv4 .pips i.on{background:var(--pen);border-color:var(--pen)}
+.chalmeta{display:flex;gap:8px;flex-wrap:wrap}
+.chalmeta span{font-size:12.5px;color:var(--mu);border:1px solid var(--ln);border-radius:8px;padding:5px 9px}
+.chalmeta b{color:var(--tx);font-size:14px}
+</style>
 <script src="cloud-config.js"></script>
 <script>
 {
@@ -819,7 +831,11 @@ const ACH = [
   {id:'flash50',e:'🃏',n:'Kart Ustası',d:'50 bilgi kartı tekrarı yap',t:c => c.flash >= 50,p:c => [c.flash, 50]},
   {id:'shop',e:'🛒',n:'Alışverişçi',d:'Mağazadan ilk ürününü al',t:c => c.buys >= 1},
   {id:'wheel',e:'🎡',n:'Şans Çarkı',d:'Ödül çarkını ilk kez çevir',t:c => c.spins >= 1},
-  {id:'season',e:'🏅',n:'Sezon Gazisi',d:'Bir sezonu tamamla',t:c => c.seasons >= 1}
+  {id:'season',e:'🏅',n:'Sezon Gazisi',d:'Bir sezonu tamamla',t:c => c.seasons >= 1},
+  {id:'chal_first',e:'🧗',n:'İlk Zirve',d:'Herhangi bir büyük challenge\'ı tamamla',t:c => c.chal >= 1},
+  {id:'chal_half',e:'🌗',n:'Yarım Gün Savaşçısı',d:'Yarım Gün challenge\'ını bitir',t:c => c.chalIds.c_yarim},
+  {id:'chal_8',e:'🏃‍♂️',n:'Maratoncu',d:'Maraton 8 challenge\'ını bitir',t:c => c.chalIds.c_mar8},
+  {id:'chal_10',e:'🗻',n:'Ultra Zihin',d:'Ultra 10: 10 saat çalışmayı bitir',t:c => c.chalIds.c_ultra10}
 ];
 function achCtx(){
   const c = {questions:0,matches:0,focus:0,pomos:0,deneme:0,maxNet:-99,perfect:false,night:false,early:false,longFocus:false,shieldOk:false,golden:false,totalMin:0,maxFocusDay:0};
@@ -838,7 +854,7 @@ function achCtx(){
   }
   c.maxFocusDay = Math.max(0, ...Object.values(fd));
   Object.assign(c, {streak:Math.max(M.streak.best, curStreak()), level:levelInfo(M.xp).lv, comboMax:M.cnt.comboMax, records:M.cnt.records, questsDone:M.cnt.questsDone,
-    played:M.cnt.played, pledges:M.cnt.pledgesKept, partner:M.cnt.partner, map:Object.keys(M.topics || {}).length, legCard:Object.values(M.topics || {}).some(t => t.min >= 120), flash:M.cnt.flash, buys:M.cnt.buys, spins:M.cnt.spins, seasons:M.cnt.seasons, boss:M.cnt.bossWins, tierMax:(M.league && M.league.tierMax) || 0, techs:Object.keys(M.cnt.techs).length, reviews:M.cnt.reviewsDone});
+    played:M.cnt.played, pledges:M.cnt.pledgesKept, partner:M.cnt.partner, map:Object.keys(M.topics || {}).length, legCard:Object.values(M.topics || {}).some(t => t.min >= 120), flash:M.cnt.flash, buys:M.cnt.buys, spins:M.cnt.spins, seasons:M.cnt.seasons, boss:M.cnt.bossWins, tierMax:(M.league && M.league.tierMax) || 0, techs:Object.keys(M.cnt.techs).length, reviews:M.cnt.reviewsDone, chal:Object.values(M.challenges || {}).reduce((a, x) => a + (x.done || 0), 0), chalIds:Object.fromEntries(Object.entries(M.challenges || {}).map(([k, v]) => [k, v.done > 0]))});
   return c;
 }
 function checkAch(){ const out = []; for (let loop = 0; loop < 3; loop++){ const c = achCtx(); let any = false; for (const a of ACH){ if (!M.ach[a.id] && a.t(c)){ M.ach[a.id] = Date.now(); M.xp += 30; out.push(a); any = true; } } if (!any) break; } return out; }
@@ -1020,13 +1036,14 @@ function commit(rec, lines, extra = {}){
   let pledgeHit = false; const pl = pledgeToday(); if (pl && !pl.kept && todayMin() >= pl.min){ pl.kept = true; M.xp += pl.min; M.cnt.pledgesKept++; pledgeHit = pl.min; }
   const boss = checkBoss();
   const quests = checkQuests();
+  const weekly = typeof checkWeekChallenges === 'function' ? checkWeekChallenges() : [];
   const badges = checkAch();
   saveM();
   const lvAfter = levelInfo(M.xp).lv;
   const g1 = todayMin(), goal = dailyGoal();
   const goalHit = !rec.supheli && dk(rec.ts) === todayKey() && g0 < goal && g1 >= goal;
   const streakUp = !rec.supheli && !q0 && dayQualified(todayKey()) ? curStreak() : 0;
-  return {goal:{before:g0, after:g1, goal}, goalHit, streakUp, lines, total:rec.xp, bankMin, quests, badges, levelUp:lvAfter > lvBefore ? lvAfter : 0, record:!!extra.record, sus:!!rec.supheli, pledgeHit, boss, rec};
+  return {weekly, goal:{before:g0, after:g1, goal}, goalHit, streakUp, lines, total:rec.xp, bankMin, quests, badges, levelUp:lvAfter > lvBefore ? lvAfter : 0, record:!!extra.record, sus:!!rec.supheli, pledgeHit, boss, rec};
 }
 /* =========================================================
    EKLER: konu haritası, mağaza, çark, dünya, efsaneyle çalış,
@@ -1239,6 +1256,33 @@ function coachText(){
     (topics ? '🗺️ Bu hafta biten konu: ' + topics + '\n' : '') +
     (a.pomos ? '🍅 Pomodoro: ' + a.pomos + '\n' : '') +
     '\nYKS Arena ile gönderildi';
+}
+
+/* ---------- büyük challengelar ---------- */
+const CHALLENGES = [
+  {id:'c_isinma', n:'Isınma Turu', lv:1, work:50, brk:10, rounds:3, long:10, xp:120, desc:'3 tur × 50 dk ders, 10 dk mola. Uzun çalışmaya alışmak için ilk adım.'},
+  {id:'c_deneme', n:'Deneme Provası', lv:2, work:165, brk:0, rounds:1, long:0, xp:250, desc:'Tek seferde 165 dk, molasız. Tam bir TYT süresi kadar masadan kalkmadan çalış.'},
+  {id:'c_yarim', n:'Yarım Gün', lv:2, work:60, brk:10, rounds:5, long:20, xp:300, desc:'5 tur × 60 dk ders, 10 dk mola. 4. turdan sonra 20 dk uzun mola.'},
+  {id:'c_mar8', n:'Maraton 8', lv:3, work:60, brk:10, rounds:8, long:30, xp:600, desc:'8 tur × 60 dk ders, 10 dk mola. Her 4 turda bir 30 dk yemek molası.'},
+  {id:'c_ultra10', n:'Ultra 10', lv:4, work:60, brk:10, rounds:10, long:30, xp:1000, desc:'10 tur × 60 dk ders, 10 dk mola. Her 4 turda bir 30 dk uzun mola. Toplam 10 saat net çalışma.'}
+];
+const CHAL_WEEK = [
+  {id:'w_hafta20', n:'20 Saatlik Hafta', lv:3, xp:500, desc:'Bu hafta (Pazartesi–Pazar) toplam 20 saat çalış.', prog:() => [Math.floor(minBetween(sow(Date.now()), Date.now() + 1) / 60), 20], key:() => wkey(Date.now())},
+  {id:'w_tamhafta', n:'Kesintisiz Hafta', lv:3, xp:500, desc:'7 gün üst üste her gün en az 3 saat çalış.', prog:() => { let n = 0; for (let i = 0; i < 7; i++){ const k = addDays(todayKey(), -i); if (dayMin(k) >= 180) n++; else if (i > 0) break; else continue; } return [n, 7]; }, key:() => 'x'},
+  {id:'w_uc_deneme', n:'Deneme Haftası', lv:2, xp:300, desc:'Bu hafta 3 deneme kaydet.', prog:() => [R.filter(r => valid(r) && r.mod === 'deneme' && r.ts >= sow(Date.now())).length, 3], key:() => wkey(Date.now())}
+];
+const CHAL_LV = ['', 'Orta', 'Zor', 'Çok zor', 'Efsane'];
+const chalById = id => CHALLENGES.find(c => c.id === id);
+function chalTotalMin(c){ const longs = c.rounds > 4 ? Math.floor((c.rounds - 1) / 4) : 0; return c.work * c.rounds + c.brk * (c.rounds - 1 - longs) + c.long * longs; }
+function chalStats(id){ return (M.challenges || {})[id] || {done:0, tries:0, best:0}; }
+function chalRecord(id, rounds, completed){
+  M.challenges = M.challenges || {}; const st = M.challenges[id] = M.challenges[id] || {done:0, tries:0, best:0};
+  st.tries++; st.best = Math.max(st.best, rounds); if (completed){ st.done++; st.last = Date.now(); } saveM(); return st;
+}
+function checkWeekChallenges(){
+  M.chalW = M.chalW || {}; const out = [];
+  for (const c of CHAL_WEEK){ const [a, b] = c.prog(); const k = c.id + ':' + c.key(); if (a >= b && !M.chalW[k]){ M.chalW[k] = Date.now(); M.xp += c.xp; out.push(c); } }
+  if (out.length) saveM(); return out;
 }
 /* =========================================================
    GOOGLE İLE GİRİŞ + OTOMATİK BULUT KAYDI (Firebase)
@@ -1663,11 +1707,11 @@ const MODES = [
 ];
 function vStudy(){
   if (ui.mode){ const back = '<button class="btn gh s" data-act="openMode" data-v="" style="align-self:flex-start">‹ Çalış</button>';
-    return back + ({mac:setupMatch, odak:setupFocus, pomo:setupPomo, legend:setupLegend, deneme:vDeneme, flash:vFlash}[ui.mode] || (() => ''))(); }
+    return back + ({mac:setupMatch, odak:setupFocus, pomo:setupPomo, legend:setupLegend, deneme:vDeneme, flash:vFlash, chal:vChallenges}[ui.mode] || (() => ''))(); }
   const tabs = seg('studyTab', [['modes', 'Zamanlayıcı'], ['tech', 'Teknikler']], ui.studyTab);
   if (ui.studyTab === 'tech') return tabs + vAcademy();
   const ls = fixLesson('f'), tm = todayMin(), goal = dailyGoal();
-  return tabs + '<section class="card qt"><div class="ch" style="margin:0"><h3>Hızlı zamanlayıcı</h3><span class="mu sm">Bugün ' + Math.floor(tm) + '/' + goal + ' dk</span></div>' +
+  return tabs + '<button class="card chalban" data-act="openMode" data-v="chal"><div><b>Büyük challengelar</b><div class="mu sm">Yarım gün, 8 saat, 10 saat maraton. Kendini sına.</div></div><span class="peaks">' + CHALLENGES.map(c => '<i class="' + (chalStats(c.id).done ? 'on' : '') + '" style="height:' + (8 + c.lv * 7) + 'px"></i>').join('') + '</span></button>' + '<section class="card qt"><div class="ch" style="margin:0"><h3>Hızlı zamanlayıcı</h3><span class="mu sm">Bugün ' + Math.floor(tm) + '/' + goal + ' dk</span></div>' +
     seg('qMode', [['pomo', 'Pomodoro ' + S.pomoWork + '/' + S.pomoShort], ['free', 'Serbest']], ui.qMode, 'big') +
     '<div>' + lessonBlock('f') + '<div class="lbl">KONU (isteğe bağlı)</div>' + topicInput('fTopic', ui.fExam, ui.fLesson) + '</div>' +
     '<div class="mu xs">' + (ui.qMode === 'free' ? 'Sayaç ileri sayar, istediğin an bitirirsin. Her dakika +2 XP.' : S.pomoWork + ' dk odak, ' + S.pomoShort + ' dk mola. Her tam pomodoro ekstra XP kazandırır.') + '</div>' +
@@ -1771,6 +1815,23 @@ function vBadges(){
     (next ? '<div class="li" style="margin-bottom:12px"><div class="ic">' + next.a.e + '</div><div class="t"><b>Sıradaki hedef: ' + next.a.n + '</b><div class="mu xs">' + esc(next.a.d) + ' · ' + Math.min(next.p[0], next.p[1]) + '/' + next.p[1] + '</div><div class="bar"><i style="width:' + Math.min(100, next.p[0] / next.p[1] * 100) + '%;background:var(--gd)"></i></div></div></div>' : '') +
     '<div class="bdg">' + list.map(a => { const on = !!M.ach[a.id]; const p = !on && a.p ? a.p(c) : null; return '<div class="bd ' + (on ? 'on' : 'lk') + '" data-act="badge" data-v="' + a.id + '"><div class="e">' + a.e + '</div><div class="n">' + a.n + '</div>' + (p ? '<div class="bar"><i style="width:' + Math.min(100, p[0] / p[1] * 100) + '%;background:var(--gd)"></i></div>' : '') + '</div>'; }).join('') + '</div></section>';
 }
+
+/* ---------- BÜYÜK CHALLENGELAR ---------- */
+function pips(lv){ return '<span class="pips">' + [1, 2, 3, 4].map(i => '<i class="' + (i <= lv ? 'on' : '') + '"></i>').join('') + '</span>'; }
+function vChallenges(){
+  const ls = fixLesson('f');
+  return '<section class="greet"><h1 style="font-size:26px">Büyük challengelar</h1><div class="d">Uzun ve zorlu çalışma blokları. Molaları challenge belirler, sen sadece masada kalırsın. Mola sırasında sıradaki turun dersini değiştirebilirsin.</div></section>' +
+    '<section class="card">' + lessonBlock('f') + '</section>' +
+    CHALLENGES.map(c => { const st = chalStats(c.id), tot = chalTotalMin(c);
+      return '<section class="card chal lv' + c.lv + '"><div class="row"><h3 style="margin:0;flex:1">' + esc(c.n) + '</h3>' + pips(c.lv) + '<span class="mu xs" style="margin-left:6px">' + CHAL_LV[c.lv] + '</span></div>' +
+        '<p class="sm" style="margin:8px 0">' + esc(c.desc) + '</p>' +
+        '<div class="chalmeta"><span><b>' + fmtMin(c.work * c.rounds) + '</b> ders</span><span><b>' + fmtMin(tot) + '</b> toplam</span><span><b>+' + c.xp + '</b> XP ödül</span></div>' +
+        (c.lv === 4 ? '<div class="note" style="font-size:20px;margin:8px 0 0">En zor challenge. Bitirirsen Ultra Zihin rozeti senin.</div>' : '') +
+        '<div class="row" style="margin-top:12px"><div class="mu xs" style="flex:1">' + (st.done ? '<b style="color:var(--tx)">' + st.done + ' kez bitirdin</b>' : st.tries ? 'En iyi denemen: ' + st.best + ' / ' + c.rounds + ' tur' : 'Henüz denemedin') + '</div><button class="btn s ' + (c.lv >= 3 ? 'pr' : '') + '" data-act="startChal" data-v="' + c.id + '"' + (ls.length ? '' : ' disabled') + '>Başla</button></div></section>'; }).join('') +
+    '<h3 class="sh">Haftalık challengelar</h3>' +
+    CHAL_WEEK.map(c => { const [a, b] = c.prog(), done = !!(M.chalW || {})[c.id + ':' + c.key()];
+      return '<section class="card"><div class="row"><b style="flex:1">' + esc(c.n) + '</b>' + pips(c.lv) + '</div><div class="mu sm" style="margin-top:4px">' + esc(c.desc) + '</div><div class="bar" style="height:10px;margin-top:10px"><i style="width:' + Math.min(100, a / b * 100).toFixed(1) + '%;' + (done ? 'background:var(--ce)' : '') + '"></i></div><div class="row xs mu" style="margin-top:6px"><span style="flex:1">' + Math.min(a, b) + ' / ' + b + '</span><span>' + (done ? '<mark>Tamamlandı +' + c.xp + ' XP</mark>' : '+' + c.xp + ' XP') + '</span></div></section>'; }).join('');
+}
 /* =========================================================
    ARENA, SAYAÇLAR, AKSİYONLAR, BAŞLATMA
    ========================================================= */
@@ -1812,6 +1873,7 @@ function playFx(sum){
   if (sum.boss){ setTimeout(() => { bigText('BOSS YIKILDI!'); confetti(70); fanfare(); }, d); d += 1800; }
   if (sum.goalHit){ setTimeout(() => { bigText('Günlük hedef tamam!'); confetti(70); fanfare(); vib([60, 40, 60, 40, 160]); }, d); d += 2000; }
   if (sum.streakUp) setTimeout(() => toast('🔥 Serin ' + sum.streakUp + ' güne çıktı! Yarın da görüşürüz.', 'gold'), d - 200);
+  (sum.weekly || []).forEach((c, i) => setTimeout(() => { bigText(c.n + ' tamamlandı!'); confetti(90); fanfare(); toast('🏔️ Haftalık challenge: ' + c.n + ' +' + c.xp + ' XP', 'gold'); }, d + i * 1800));
   if (sum.pledgeHit) setTimeout(() => toast('🤝 Sözünü tuttun! +' + sum.pledgeHit + ' XP · oyun bankası açıldı', 'gold'), d);
   sum.quests.forEach((q, i) => setTimeout(() => toast('📜 Görev tamam: ' + q.text + ' +' + q.xp + ' XP', 'ok'), d + 300 + i * 700));
   sum.badges.forEach((b, i) => setTimeout(() => { toast(b.e + ' Rozet kazandın: ' + b.n + ' +30 XP', 'gold'); confetti(24); }, d + 600 + i * 900));
@@ -1844,7 +1906,7 @@ function saveSes(){ Data.saveActive('session', SES); }
 
 function renderArena(){
   const s = SES, el = $('#ovArena');
-  const head = '<div class="atop"><div class="t">' + ({match:'⚔️ Soru Maçı', focus:'🎯 Odak Turu', pomo:'🍅 Pomodoro'}[s.type]) + '</div><span class="tag">' + esc(s.exam + ' ' + s.lesson) + '</span></div>' + (s.topic ? '<div class="mu sm" style="text-align:center">' + esc(s.topic) + '</div>' : '');
+  const head = '<div class="atop"><div class="t">' + (s.chal ? 'Challenge' : {match:'⚔️ Soru Maçı', focus:'🎯 Odak Turu', pomo:'🍅 Pomodoro'}[s.type]) + '</div><span class="tag">' + esc(s.exam + ' ' + s.lesson) + '</span></div>' + (s.topic ? '<div class="mu sm" style="text-align:center">' + esc(s.topic) + '</div>' : '');
   const tech = s.tech ? TECHS.find(t => t.id === s.tech) : null;
   const techBox = tech ? '<details class="card"' + (s.type === 'match' ? '' : ' open') + '><summary><b>' + tech.e + ' ' + tech.n + '</b> <span class="mu xs">adımlar</span></summary><ol class="steps" style="margin-top:8px">' + tech.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '';
   if (s.type === 'match' && s.phase === 'entry'){ el.innerHTML = '<div class="in">' + head + entryHtml(s) + '</div>'; updateEntry(); return; }
@@ -1861,15 +1923,17 @@ function renderArena(){
   }
   // pomodoro
   const ph = s.phase, isWork = ph === 'work';
+  if (ph === 'done' && s.chal){ const c = chalById(s.chal); el.innerHTML = '<div class="in">' + head + '<div class="bigmsg pop" style="margin-top:24px"><mark>' + esc(c.n) + ' tamam.</mark></div><div class="mu" style="text-align:center">' + s.rounds + ' tur, ' + fmtMin(s.rounds * s.work) + ' ders. Challenge ödülü +' + c.xp + ' XP.</div><div class="ttl" style="text-align:center">+' + (s.xp || 0) + ' XP</div><button class="btn pr mega" data-act="finishPomo">Bitir</button></div>'; return; }
   if (ph === 'done'){ const lg = legendById(s.legend); el.innerHTML = '<div class="in">' + head + '<div class="bigmsg pop" style="margin-top:20px">' + lg.av + ' SET TAMAM!</div><div class="mu" style="text-align:center">' + esc(lg.n) + ' ile ' + s.done + ' tur çalıştın. Harika bir ortaklık!</div><div class="ttl gold" style="text-align:center">+' + (s.xp || 0) + ' XP</div><button class="btn pr mega" data-act="finishPomo">🏁 BİTİR</button></div>'; return; }
   const plan = s.legend ? LEGEND_PLANS[s.legend] : null, lgd = s.legend ? legendById(s.legend) : null;
   const comp = plan ? '<section class="card comp"><div class="av ' + (isWork ? 'work' : '') + '">' + lgd.av + '</div><div style="flex:1"><b>' + esc(lgd.n) + '</b><div class="sm">' + esc(isWork ? plan.workTxt : ph === 'ready' ? 'Hazır mısın? Bir tur daha!' : plan.brkTxt) + '</div><div class="mu xs" style="margin-top:2px">Tur ' + Math.min(s.rounds, s.done + (isWork ? 1 : 0)) + '/' + s.rounds + ' · ' + plan.work + ' dk / ' + plan.brk + ' dk</div></div></section>' : '';
   const col = isWork ? 'var(--ac)' : ph === 'ready' ? 'var(--gd)' : 'var(--ce)';
   let cur = s.done % s.rounds; if (cur === 0 && s.done > 0 && ph !== 'work') cur = s.rounds;
+  const chalBox = s.chal ? (() => { const c = chalById(s.chal); const ls = allLessons(); return '<section class="card"><div class="row"><b style="flex:1">' + esc(c.n) + '</b><span class="pill">' + CHAL_LV[c.lv] + '</span></div><div class="mu sm" style="margin-top:4px">Tur ' + Math.min(s.rounds, s.done + (isWork ? 1 : 0)) + ' / ' + s.rounds + ' · ' + fmtMin(s.done * s.work) + ' ders tamam</div><div class="bar" style="height:10px;margin-top:8px"><i style="width:' + (s.done / s.rounds * 100).toFixed(1) + '%"></i></div>' + (!isWork ? '<div class="lbl">Sıradaki turda ders</div><select class="inp" data-seslesson="1">' + ls.map(l => '<option value="' + l.exam + '|' + esc(l.name) + '"' + (l.exam === s.exam && l.name === s.lesson ? ' selected' : '') + '>' + l.exam + ' ' + esc(l.name) + '</option>').join('') + '</select>' : '') + '</section>'; })() : '';
   const dots = Array.from({length:s.rounds}, (_, i) => i < cur ? '🍅' : '⚪').join(' ');
-  el.innerHTML = '<div class="in">' + head + kal + comp + (plan ? '' : '<div style="text-align:center;font-size:20px;letter-spacing:4px">' + dots + '</div>') + '<div class="bigmsg" style="font-size:22px">' + ({work:'🔥 ODAK', short:plan ? '🚶 MOLA' : '☕ KISA MOLA', long:'🛋️ UZUN MOLA', ready:'⏭ SIRADAKİ TUR HAZIR'}[ph]) + '</div>' +
+  el.innerHTML = '<div class="in">' + head + kal + comp + chalBox + (plan || s.chal ? '' : '<div style="text-align:center;font-size:20px;letter-spacing:4px">' + dots + '</div>') + '<div class="bigmsg" style="font-size:22px">' + ({work:'🔥 ODAK', short:plan ? '🚶 MOLA' : '☕ KISA MOLA', long:'🛋️ UZUN MOLA', ready:'⏭ SIRADAKİ TUR HAZIR'}[ph]) + '</div>' +
     '<div class="ring">' + ringSvg('rg', col) + '<div class="c"><div class="time" id="aT">--:--</div><div class="sub" id="aS"></div></div></div>' + (isWork ? techBox : ph === 'ready' || plan ? '' : '<div class="pace">📱 Telefon serbest. Kalk, su iç, gözlerini dinlendir.</div>') +
-    (ph === 'ready' ? '<button class="btn pr mega" data-act="pomoNext">' + (plan ? lgd.av + ' SONRAKİ TUR' : '🍅 SONRAKİ POMODORO') + '</button>' : '<div class="g2"><button class="btn" data-act="pauseSes">' + (s.pauseStart ? '▶ Devam' : '⏸ Duraklat') + '</button>' + (isWork ? '<button class="btn" data-act="pomoSkip">⏭ Molaya geç</button>' : '<button class="btn" data-act="pomoSkip">⏭ Molayı atla</button>') + '</div>') +
+    (ph === 'ready' ? '<button class="btn pr mega" data-act="pomoNext">' + (s.chal ? 'Sıradaki tur' : plan ? lgd.av + ' SONRAKİ TUR' : '🍅 SONRAKİ POMODORO') + '</button>' : '<div class="g2"><button class="btn" data-act="pauseSes">' + (s.pauseStart ? '▶ Devam' : '⏸ Duraklat') + '</button>' + (isWork ? '<button class="btn" data-act="pomoSkip">⏭ Molaya geç</button>' : '<button class="btn" data-act="pomoSkip">⏭ Molayı atla</button>') + '</div>') +
     '<div class="mu sm" style="text-align:center">Bu oturumda: <b>' + s.done + ' 🍅</b> · <b class="gold">+' + (s.xp || 0) + ' XP</b></div>' + (isWork ? ambientBtn() : '') + '<button class="btn gr" data-act="finishPomo">🏁 Oturumu bitir</button></div>';
 }
 function entryHtml(s){
@@ -2011,6 +2075,11 @@ function startLegend(id){
   SES = {type:'pomo', legend:id || ui.legend, exam:ui.fExam, lesson, topic:ui.fTopic, work:p.work, short:p.brk, long:p.brk, rounds:p.rounds, phase:'work', phaseStart:Date.now(), startTs:Date.now(), pausedMs:0, pauseStart:null, pauses:0, done:0, xp:0, g0:todayMin(), kalkan:ui.fKalkan, shieldBroken:false, tech:'pomodoro'};
   saveSes(); ensureAudio(); fanfare(); schedNotify(Date.now() + p.work * MIN, '⏰ Tur bitti!', 'Mola zamanı.'); BRK = null; Data.saveActive('brk', null); renderOverlays();
 }
+function startChallenge(id){
+  const lesson = ui.fLesson; const c = chalById(id); if (!lesson || !c){ toast('Önce bir ders seç', 'bad'); return; }
+  SES = {type:'pomo', chal:id, exam:ui.fExam, lesson, topic:ui.fTopic, work:c.work, short:c.brk, long:c.long, rounds:c.rounds, phase:'work', phaseStart:Date.now(), startTs:Date.now(), pausedMs:0, pauseStart:null, pauses:0, done:0, xp:0, g0:todayMin(), kalkan:ui.fKalkan, shieldBroken:false, tech:'pomodoro'};
+  rememberLesson(ui.fExam, lesson); saveSes(); ensureAudio(); fanfare(); schedNotify(Date.now() + c.work * MIN, '⏰ Tur bitti!', 'Mola zamanı.'); BRK = null; Data.saveActive('brk', null); renderOverlays();
+}
 function pomoRecord(s, ms, full){
   const min = Math.floor(ms / MIN); if (min < 1) return null;
   const lines = [{l:min + ' dk × 2', xp:min * 2}]; if (full) lines.push({l:'🍅 Pomodoro bonusu', xp:10});
@@ -2019,14 +2088,15 @@ function pomoRecord(s, ms, full){
   if (s.legend && LEGEND_PLANS[s.legend].night && (hr >= 19 || hr < 3)){ const b = Math.round(lines.reduce((a, l) => a + l.xp, 0) * .2); lines.push({l:'🌙 Curie gece seansı', xp:b}); }
   const golden = isGolden(s.phaseStart); if (golden){ const b = lines.reduce((a, l) => a + l.xp, 0); lines.push({l:'✨ Altın saat ×2', xp:b}); }
   const rec = {id:uid(), tarihSaat:stamp(s.phaseStart), legend:s.legend || null, ts:s.phaseStart + ms + (s.pausedMs || 0), startTs:s.phaseStart, mod:'pomodoro', sinav:s.exam, ders:s.lesson, konu:s.topic || '', sureDk:r1(ms / MIN), soru:0, dogru:0, yanlis:0, bos:0, net:0, xp:0, supheli:false, tam:full, altin:golden, kesintisiz:!(s.pauses), kalkan:s.kalkan ? (s.shieldBroken ? 'kirildi' : 'ok') : null, tech:s.tech || null};
-  const sum = commit(rec, lines); s.xp = (s.xp || 0) + sum.total; return sum;
+  const sum = commit(rec, lines); s.xp = (s.xp || 0) + sum.total; s.mins = (s.mins || 0) + ms / MIN; return sum;
 }
 function pomoAdvance(phaseEnd){
   const s = SES;
   if (s.phase === 'work'){
     s.done++; const sum = pomoRecord(s, s.work * MIN, true);
+    if (s.chal && s.done >= s.rounds){ const c = chalById(s.chal); M.xp += c.xp; s.xp += c.xp; chalRecord(s.chal, s.done, true); s.recorded = true; const b = checkAch(); saveM(); s.phase = 'done'; saveSes(); alarm(); renderArena(); confetti(110); fanfare(); bigText(c.n + ' tamamlandı!'); b.forEach(x => toast(x.e + ' Rozet: ' + x.n, 'gold')); return; }
     if (s.legend && s.done >= s.rounds){ M.xp += 60; s.xp += 60; M.cnt.partner++; const b = checkAch(); saveM(); s.phase = 'done'; saveSes(); alarm(); renderArena(); confetti(70); bigText('SET TAMAM!'); b.forEach(x => toast(x.e + ' Rozet: ' + x.n, 'gold')); return; }
-    s.phase = s.done % s.rounds === 0 ? 'long' : 'short'; s.phaseStart = phaseEnd; s.pausedMs = 0; s.pauseStart = null; s.pauses = 0; s.shieldBroken = false;
+    s.phase = s.chal ? (s.done % 4 === 0 ? 'long' : 'short') : s.done % s.rounds === 0 ? 'long' : 'short'; if (phaseDur(s) <= 0) s.phase = 'ready'; s.phaseStart = phaseEnd; s.pausedMs = 0; s.pauseStart = null; s.pauses = 0; s.shieldBroken = false;
     saveSes(); alarm(); renderArena(); if (sum){ floatXP(sum.total); setTimeout(() => playFx({...sum, total:0}), 300); }
     toast('🍅 Pomodoro tamam! Mola başladı.', 'ok'); schedNotify(s.phaseStart + phaseDur(s), '⏰ Mola bitti', 'Sıradaki pomodoro hazır.');
   } else { s.phase = 'ready'; s.pausedMs = 0; s.pauseStart = null; saveSes(); alarm(); renderArena(); }
@@ -2042,10 +2112,11 @@ async function pomoSkip(){
 }
 async function finishPomo(){
   const s = SES; let extra = null;
-  if (s.phase === 'work' && !(s.legend && s.done >= s.rounds)){ const ms = elapsedOf(s, s.phaseStart); if (ms >= MIN){ if (!(await ask('Devam eden pomodoro yarım kalacak. Çalıştığın ' + Math.floor(ms / MIN) + ' dk kaydedilsin mi?', 'Kaydet ve bitir'))) return; extra = pomoRecord(s, ms, false); } }
+  if (s.phase === 'work' && !((s.legend || s.chal) && s.done >= s.rounds)){ const ms = elapsedOf(s, s.phaseStart); if (ms >= MIN){ if (!(await ask('Devam eden pomodoro yarım kalacak. Çalıştığın ' + Math.floor(ms / MIN) + ' dk kaydedilsin mi?', 'Kaydet ve bitir'))) return; extra = pomoRecord(s, ms, false); } }
   const done = s.done, xp = s.xp || 0; endSession(); render(); renderOverlays();
-  const g0 = s.g0 ?? todayMin(), wmin = Math.round(todayMin() - g0); const gx = '<div class="mu" style="text-align:center;font-weight:800">⏱ ' + fmtMin(wmin) + ' çalıştın</div>' + goalFx({goal:{before:g0, after:todayMin(), goal:dailyGoal()}, goalHit:g0 < dailyGoal() && todayMin() >= dailyGoal()});
+  const g0 = s.g0 ?? todayMin(), wmin = Math.round(s.mins != null ? s.mins : todayMin() - g0); const gx = '<div class="mu" style="text-align:center;font-weight:800">⏱ ' + fmtMin(wmin) + ' çalıştın</div>' + goalFx({goal:{before:g0, after:todayMin(), goal:dailyGoal()}, goalHit:g0 < dailyGoal() && todayMin() >= dailyGoal()});
   if (extra) playFx({...extra, total:0});
+  if (s.chal){ const c = chalById(s.chal); if (!s.recorded) chalRecord(s.chal, done, false); const ok = done >= s.rounds; openModal({title:(ok ? '🏔️ ' : '') + c.n + (ok ? ' tamamlandı' : ': bu sefer burada kaldın'), body:'<div style="text-align:center"><div class="ttl">' + done + ' / ' + s.rounds + ' tur · <span class="gold">+' + xp + ' XP</span></div>' + gx + '<p class="mu">' + (ok ? 'Bu çok zorlu bir bloktu ve sonuna kadar gittin. Gurur duy.' : 'En iyi denemen: ' + chalStats(s.chal).best + ' tur. Bir dahaki sefere bir tur daha.') + '</p></div>', buttons:[{l:'Tamam', c:'pr'}]}); return; }
   if (s.legend){ const lg = legendById(s.legend); openModal({title:lg.av + ' ' + lg.n + ' ile oturum', body:'<div style="text-align:center"><div class="ttl">' + done + ' tur · <span class="gold">+' + xp + ' XP</span></div>' + gx + '<p class="mu">' + esc(line(done ? 'praise' : 'quit')) + '</p></div>', buttons:[{l:'Harika', c:'pr'}]}); return; }
   openModal({title:'🍅 Oturum bitti', body:'<div style="text-align:center"><div style="font-size:34px">' + ('🍅'.repeat(Math.min(done, 12)) || '—') + '</div><div class="ttl" style="margin-top:6px">' + done + ' pomodoro · <span class="gold">+' + xp + ' XP</span></div>' + gx + '<p class="mu">' + esc(line(done ? 'praise' : 'quit')) + '</p></div>', buttons:[{l:'Harika', c:'pr'}]});
 }
@@ -2137,6 +2208,7 @@ function render(){ applyLook(); renderHUD(); const v = $('#view'); const key = u
 
 /* ---------- aksiyonlar ---------- */
 const A = {
+  startChal:el => startChallenge(el.dataset.v),
   gSignIn:() => Cloud.signIn(), gSignOut:() => Cloud.signOut(), gSync:async () => { await Cloud.push(); toast(Cloud.state === 'error' ? 'Kaydedilemedi, interneti kontrol et.' : 'Google hesabına kaydedildi.', Cloud.state === 'error' ? 'bad' : 'ok'); render(); },
   quickStart:() => { fixLesson('f'); if (S.qMode === 'free') startFocus({min:0, kalkan:false, topic:'', tech:null}); else { ui.fTopic = ''; startPomo(); } },
   qStart:() => { S.qMode = ui.qMode; saveS(); if (ui.qMode === 'free') startFocus({min:0}); else startPomo(); },
@@ -2260,7 +2332,7 @@ document.addEventListener('input', e => {
   if (t === 'ent'){ SES[el.dataset.k] = int(el.value); saveSes(); updateEntry(); return; }
   if (t === 'den'){ const e2 = ui.dExam, id = el.dataset.l; ui.dIn[e2][id] = ui.dIn[e2][id] || {}; ui.dIn[e2][id][el.dataset.f] = el.value; const l = lessonsFor(e2).find(x => x.id === id); const v = ui.dIn[e2][id]; const d = int(v.d), y = int(v.y); const n = $('#dn-' + id); if (n){ n.textContent = d + y > l.max ? '!' : r2(d - y / 4); n.classList.toggle('bad', d + y > l.max); } $('#dTot').textContent = denemeTotal(); }
 });
-document.addEventListener('change', e => { const el = e.target; if (el.dataset.chg){ ui[el.dataset.chg] = el.value; render(); } });
+document.addEventListener('change', e => { const el = e.target; if (el.dataset.seslesson && SES){ const [ex, ...rest] = el.value.split('|'); SES.exam = ex; SES.lesson = rest.join('|'); saveSes(); toast('Sıradaki tur: ' + ex + ' ' + SES.lesson, 'ok'); return; } if (el.dataset.chg){ ui[el.dataset.chg] = el.value; render(); } });
 document.addEventListener('visibilitychange', () => {
   const s = SES;
   if (document.hidden){ if (s && s.kalkan && !s.pauseStart && (s.type === 'focus' || (s.type === 'pomo' && s.phase === 'work'))){ s.hiddenAt = Date.now(); saveSes(); } return; }
