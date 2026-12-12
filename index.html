@@ -616,6 +616,7 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 .duelcd{position:fixed;inset:0;z-index:95;background:rgba(11,13,18,.92);display:grid;place-items:center;color:#fff;text-align:center}
 .duelcd .vs{font-size:44px;margin:10px 0}.duelcd .vs span{font-size:20px;color:#ffd83a;margin:0 8px}
 .duelcd .n{font-size:110px;font-weight:800;color:#ffd83a;line-height:1}
+.ubars{display:flex;align-items:flex-end;gap:4px;height:56px}.ubars i{flex:1;background:var(--ac,#3a6);border-radius:4px 4px 1px 1px;opacity:.85;min-height:4px}
 </style>
 
 <script src="cloud-config.js"></script>
@@ -625,7 +626,7 @@ mark{background:linear-gradient(transparent 12%,var(--ce) 12%,var(--ce) 88%,tran
 /* =========================================================
    YKS ARENA — çekirdek: sabitler, veri katmanı, oyun kuralları
    ========================================================= */
-const VER = '3.1.0';
+const VER = '3.1.1';
 const MIN = 60000, DAY = 86400000, WEEK = 7 * DAY;
 
 const EXAMS = {
@@ -2900,6 +2901,55 @@ function homeSocialCard(){
 }
 
 /* =========================================================
+   KULLANICI SAYACI (sadece uygulama sahibi görür)
+   Her cihaz günde bir kez isimsiz bir iz bırakır: hangi gün açıldı,
+   Google ile giriş yapılmış mı, sürüm. Kişisel bilgi gönderilmez.
+   ========================================================= */
+const OWNER_UID = 'ZFEskj9YXbg08SEyOSkX9ODp6X93';
+const Usage = {
+  data:null, loading:false, err:null,
+  did(){ let d = Store.get('did', ''); if (!d){ d = (uid() + uid()).replace(/[^a-z0-9]/g, ''); Store.save('did', d); } return d; },
+  isOwner(){ return !!(Cloud.user && Cloud.user.uid === OWNER_UID); },
+  ping(){
+    if (!Cloud.enabled()) return;
+    const day = dk(Date.now()), mark = day + (Cloud.user ? 'g' : '');
+    if (Store.get('usePing', '') === mark) return;
+    Cloud.loadSdk().then(() => {
+      const d = {t:firebase.firestore.FieldValue.serverTimestamp(), d:day, g:!!Cloud.user, v:VER};
+      if (!Store.get('useFirst', '')) d.f = day;
+      return firebase.firestore().collection('seen').doc(this.did()).set(d, {merge:true}).then(() => { Store.save('usePing', mark); if (d.f) Store.save('useFirst', day); });
+    }).catch(() => {});
+  },
+  async load(){
+    if (this.loading || !this.isOwner()) return; this.loading = true; this.err = null;
+    try {
+      const snap = await firebase.firestore().collection('seen').get();
+      const now = Date.now(), today = dk(now), wk = dk(now - 6 * DAY), mo = dk(now - 29 * DAY), days = {};
+      for (let i = 13; i >= 0; i--) days[dk(now - i * DAY)] = 0;
+      const o = {total:0, today:0, week:0, month:0, google:0, newToday:0, newWeek:0, days, at:now};
+      snap.forEach(doc => { const x = doc.data() || {}; o.total++; if (x.g) o.google++; if (x.d === today) o.today++; if (x.d >= wk) o.week++; if (x.d >= mo) o.month++; if (x.f === today) o.newToday++; if (x.f && x.f >= wk) o.newWeek++; if (x.f && x.f in days) days[x.f]++; });
+      this.data = o;
+    } catch (e) { this.err = (e && e.code) || 'bağlantı'; }
+    this.loading = false; if (ui.view === 'me') render();
+  }
+};
+function usageCard(){
+  if (!Usage.isOwner()) return '';
+  if (!Usage.data && !Usage.loading && !Usage.err) setTimeout(() => Usage.load(), 0);
+  const o = Usage.data;
+  if (!o) return '<section class="card"><div class="ch"><h3>Kullanıcılar</h3><span class="mu xs">sadece sen görüyorsun</span></div><p class="mu sm">' + (Usage.err ? 'Yüklenemedi (' + esc(Usage.err) + '). <button class="btn s" data-act="usageReload">Tekrar dene</button>' : 'Sayılıyor…') + '</p></section>';
+  const ks = Object.keys(o.days), mx = Math.max(1, ...ks.map(k => o.days[k]));
+  return '<section class="card"><div class="ch"><h3>Kullanıcılar</h3><span class="mu xs">sadece sen görüyorsun</span></div><div class="kp">' +
+    '<div><div class="v">' + o.total + '</div><div class="k">toplam cihaz</div></div>' +
+    '<div><div class="v">' + o.today + '</div><div class="k">bugün açan</div></div>' +
+    '<div><div class="v">' + o.week + '</div><div class="k">son 7 günde açan</div></div>' +
+    '<div><div class="v">' + o.google + '</div><div class="k">Google ile giriş yapan</div></div></div>' +
+    '<div class="mu xs" style="margin:12px 0 4px">Yeni gelenler, son 14 gün (bugün ' + o.newToday + ', bu hafta ' + o.newWeek + ')</div>' +
+    '<div class="ubars">' + ks.map(k => '<i title="' + k + ': ' + o.days[k] + '" style="height:' + Math.max(4, o.days[k] / mx * 100) + '%"></i>').join('') + '</div>' +
+    '<div class="row" style="justify-content:space-between;margin-top:8px"><span class="mu xs">Aynı kişi iki farklı telefondan açarsa iki cihaz sayılır. Son 30 günde açan: ' + o.month + '</span><button class="btn gh s" data-act="usageReload">Yenile</button></div></section>';
+}
+
+/* =========================================================
    KANCALAR (mevcut koda bağlanma)
    ========================================================= */
 VIEWS.friends = vFriends;
@@ -2908,7 +2958,9 @@ MODES.push(['yanlis', '', 'Yanlış Defteri', 'Yapamadığın soruları tekrar e
 { const _ra = renderArena; renderArena = function(){ _ra(); TL.mount(); Duel.mount(); }; }
 { const _ss = saveSes; saveSes = function(){ _ss(); Social.live(); }; }
 { const _es = endSession; endSession = function(){ const s = SES; if (s && s.duel && Duel.d && Duel.d.id === s.duel){ const el = Date.now() - s.startTs - (s.pausedMs || 0); Duel.report(s.targetMs && el >= s.targetMs && !s.shieldBroken ? 'done' : 'fail'); setTimeout(() => { if (M.duels && M.duels[s.duel]) Duel.stop(); }, 2000); } _es(); if (TL.on || TL.frames.length){ TL.stop(); const go = () => { if ($('#modal').innerHTML.trim()) return setTimeout(go, 700); TL.finish(); }; setTimeout(go, 600); } Social.live(true); }; }
-{ const _oc = onCloudReady; onCloudReady = function(){ _oc(); if (Cloud.user) Social.start(); }; }
+{ const _oc = onCloudReady; onCloudReady = function(){ _oc(); if (Cloud.user) Social.start(); Usage.ping(); }; }
+{ const _vm = vMe; vMe = function(){ return usageCard() + _vm(); }; VIEWS.me = () => vMe(); }
+setTimeout(() => Usage.ping(), 5000);
 { const _sv = Store.save; Store.save = function(k, v){ const r = _sv.call(Store, k, v); if (k === 'records' || k === 'profile') Social.publishSoon(); return r; }; }
 Object.assign(A, {
   wPass:el => { const w = wrongs().find(x => x.id === el.dataset.v); if (!w) return; const r = wSchedule(w, true); M.xp += r === 'grad' ? 15 : 5; saveM(); if (r === 'grad'){ confetti(40); toast('Bu soru defterden düştü! +15 XP', 'gold'); } else toast('Güzel. Sıradaki tekrar ' + W_STAGES[w.stage] + ' gün sonra. +5 XP', 'ok'); render(); },
@@ -2923,6 +2975,7 @@ Object.assign(A, {
   wrapPrev:() => { if (WRAP.i > 0){ WRAP.i--; showWrap(); } },
   wrapClose:() => { const el = $('#wrapOv'); if (el) el.className = 'wrapov'; },
   wrapShare:() => WRAP.cards[WRAP.i].toBlob(b => shareOrDownload(b, 'yks-arena-' + WRAP.st.y + '-' + (WRAP.i + 1) + '.png', 'YKS Arena ' + WRAP.st.y + ' özetim'), 'image/png'),
+  usageReload:() => { Usage.data = null; Usage.err = null; Usage.load(); render(); },
   frRetry:() => { Social.err = null; Social.start(); render(); },
   frAdd:() => Social.add(ui.frCode), frAcc:el => Social.accept(el.dataset.v), frRej:el => Social.reject(el.dataset.v),
   frRemove:async el => { if (await ask('Bu kişi arkadaş listenden çıkarılacak.', 'Çıkar', true)) Social.remove(el.dataset.v); },
