@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F6F6F3" id="metaTheme">
+<meta name="theme-color" content="#F3F3EE" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -21,41 +21,41 @@
    TASARIM SİSTEMİ — tüm ekranlar yalnızca bu değişkenleri kullanır
    ========================================================= */
 :root{
-  /* OPTİK FORM teması: kâğıt, form mürekkebi (pembe), kurşun kalem (grafit) */
-  --bg:#F6F6F3;       /* form kâğıdı */
-  --bg2:#ECECE7;      /* basılı / ikincil dolgu */
-  --sf:#FCFCFA;       /* alanlar, alt sayfa */
-  --ln:#E2C9D2;       /* form çizgisi: soluk pembe */
-  --ln2:#ECE0E4;      /* daha soluk form çizgisi */
-  --tx:#222329;       /* ana metin: grafit */
-  --tx2:#4A4B53;
-  --mu:#7D7E86;
-  --ink:#B4366A;      /* form mürekkebi: başlıklar, yuvarlak kenarları */
-  --ink-soft:rgba(180,54,106,.09);
-  --ink-line:rgba(180,54,106,.34);
-  --pen:#25262C;      /* kurşun kalem dolgusu: işaretlenmiş yuvarlaklar, ana düğme */
-  --pen-ink:#FFFFFF;
-  --ac:#B4366A; --ac-ink:#FFFFFF; --ac-soft:rgba(180,54,106,.09); --ac-mid:rgba(180,54,106,.38);
-  --good:#2E7A52; --warn:#9A6512; --bad:#B23A30;
-  --scrim:rgba(20,20,26,.40);
-  --seg-on:#FCFCFA; --on-dark:#FFFFFF; --photo-cap:rgba(0,0,0,.55);
-  --shadow:0 -10px 30px rgba(20,20,26,.12);
+  /* renk: açık tema */
+  --bg:#F3F3EE;       /* zemin: hafif kırık beyaz */
+  --bg2:#E8E8E1;      /* basılı / ikincil dolgu */
+  --sf:#FBFBF8;       /* alanlar, alt sayfa */
+  --ln:#D9D9D0;       /* ayırıcı çizgi */
+  --ln2:#E4E4DC;      /* soluk ayırıcı */
+  --tx:#181A16;       /* ana metin */
+  --tx2:#45483F;      /* ikincil metin */
+  --mu:#767A6F;       /* soluk metin */
+  --ac:#1D5C45;       /* tek vurgu rengi: koyu yeşil */
+  --ac-ink:#FFFFFF;
+  --ac-soft:rgba(29,92,69,.09);
+  --ac-mid:rgba(29,92,69,.38);
+  /* durum renkleri: sadece veride */
+  --good:#2C7A50; --warn:#9A6512; --bad:#A63A31;
+  --scrim:rgba(20,22,18,.38);
+  --seg-on:#FBFBF8; --on-dark:#FFFFFF; --photo-cap:rgba(0,0,0,.55);
+  --shadow:0 -10px 30px rgba(20,22,18,.10);
+  /* tipografi */
   --font:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --t1:13px; --t2:15px; --t3:17px; --t4:20px; --t5:26px; --t6:34px; --t7:56px; --t8:84px;
+  /* boşluk: 4/8 sistemi */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  /* köşe */
   --r1:6px; --r2:10px; --r3:14px;
   --sb:env(safe-area-inset-bottom,0px); --st:env(safe-area-inset-top,0px);
   color-scheme:light;
 }
 [data-theme=dark]{
-  --bg:#141519; --bg2:#1F2026; --sf:#1A1B20; --ln:#3A2C33; --ln2:#2A2329;
-  --tx:#EDEBF0; --tx2:#C5C3CB; --mu:#8F8D96;
-  --ink:#EE80A8; --ink-soft:rgba(238,128,168,.10); --ink-line:rgba(238,128,168,.36);
-  --pen:#EDEBF0; --pen-ink:#141519;
-  --ac:#EE80A8; --ac-ink:#141519; --ac-soft:rgba(238,128,168,.10); --ac-mid:rgba(238,128,168,.42);
-  --good:#7CC79F; --warn:#D8A447; --bad:#EE7B6E;
-  --seg-on:#2B2C33;
-  --scrim:rgba(0,0,0,.6); --shadow:0 -10px 30px rgba(0,0,0,.5);
+  --bg:#111311; --bg2:#1D201D; --sf:#171A17; --ln:#2C302C; --ln2:#232623;
+  --tx:#ECEEE8; --tx2:#C2C6BC; --mu:#8C9187;
+  --ac:#7BC49E; --ac-ink:#0C1912; --ac-soft:rgba(123,196,158,.11); --ac-mid:rgba(123,196,158,.42);
+  --good:#7BC49E; --warn:#D8A447; --bad:#E2786C;
+  --seg-on:#2A2E2A;
+  --scrim:rgba(0,0,0,.55); --shadow:0 -10px 30px rgba(0,0,0,.45);
   color-scheme:dark;
 }
 
@@ -83,7 +83,7 @@ img,svg,video,canvas{display:block}
 .top h1{margin:0;font-size:var(--t5);font-weight:650;letter-spacing:-.02em;line-height:1.15}
 .top .sub{margin:2px 0 0;color:var(--mu);font-size:var(--t2)}
 .back{display:inline-flex;align-items:center;gap:var(--s1);color:var(--mu);font-size:var(--t2);margin:0 0 var(--s3) -4px;padding:var(--s1)}
-.ava{width:36px;height:36px;border-radius:50%;background:none;box-shadow:inset 0 0 0 1.5px var(--ink-line);color:var(--ink);display:grid;place-items:center;font-weight:650;font-size:var(--t2);flex:none}
+.ava{width:36px;height:36px;border-radius:50%;background:var(--ac-soft);color:var(--ac);display:grid;place-items:center;font-weight:650;font-size:var(--t2);flex:none}
 .ava.lg{width:56px;height:56px;font-size:var(--t4)}
 
 /* büyük rakamlar: ekranın kahramanı */
@@ -101,7 +101,7 @@ img,svg,video,canvas{display:block}
 .delta{font-size:var(--t1);font-weight:600;margin-top:2px}
 
 /* bölümler: kutu yok, ince çizgi ve boşlukla gruplanır */
-.sec{border-top:1px solid var(--ink-line);padding-top:var(--s4);margin-top:var(--s6)}
+.sec{border-top:1px solid var(--ln);padding-top:var(--s4);margin-top:var(--s6)}
 .sec>h2,.sh{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);margin:0 0 var(--s3);font-size:var(--t3);font-weight:640;letter-spacing:-.01em}
 .sh .mu,.sec>h2 .mu{font-size:var(--t2);font-weight:450}
 .sec>p{margin:0 0 var(--s3);color:var(--tx2);font-size:var(--t2)}
@@ -125,7 +125,7 @@ button.row:active,.row.tap:active{background:var(--ac-soft)}
 /* ---------- düğmeler ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);height:48px;padding:0 var(--s5);border-radius:var(--r2);background:var(--bg2);color:var(--tx);font-weight:600;font-size:var(--t2);transition:transform .08s,background .15s;user-select:none;white-space:nowrap}
 .btn:active{transform:scale(.98)}
-.btn.pr{background:var(--pen);color:var(--pen-ink)}
+.btn.pr{background:var(--ac);color:var(--ac-ink)}
 .btn.ln{background:none;box-shadow:inset 0 0 0 1px var(--ln)}
 .btn.gh{background:none;color:var(--tx2);padding:0 var(--s3)}
 .btn.dg{background:none;color:var(--bad);box-shadow:inset 0 0 0 1px var(--ln)}
@@ -144,9 +144,8 @@ button.row:active,.row.tap:active{background:var(--ac-soft)}
 .chip.on{background:var(--ac-soft);box-shadow:inset 0 0 0 1.5px var(--ac);color:var(--ac);font-weight:600}
 .chip.add{box-shadow:inset 0 0 0 1px var(--ln);color:var(--mu);border-style:dashed}
 .scale{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--s2)}
-.scale{justify-items:center}
-.scale button{width:52px;height:52px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink-line);color:var(--ink);font-size:var(--t4);font-weight:620;font-variant-numeric:tabular-nums}
-.scale button.on{background:var(--pen);color:var(--pen-ink);box-shadow:none;animation:mark .28s ease-out}
+.scale button{height:52px;border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--ln);font-size:var(--t4);font-weight:620;font-variant-numeric:tabular-nums}
+.scale button.on{background:var(--ac);color:var(--ac-ink);box-shadow:none}
 .scale-l{display:flex;justify-content:space-between;color:var(--mu);font-size:var(--t1);margin-top:var(--s2)}
 .fld{margin-top:var(--s5)}
 .fld>label,.lbl{display:block;font-size:var(--t2);font-weight:560;margin-bottom:var(--s2);color:var(--tx)}
@@ -162,28 +161,27 @@ textarea.inp{height:auto;min-height:88px;padding:var(--s3) var(--s4);resize:vert
 .switch.on{background:var(--ac);box-shadow:none} .switch.on::after{transform:translateX(18px)}
 
 /* ---------- ilerleme ve grafik ---------- */
-.bar{height:8px;border-radius:4px;background:none;box-shadow:inset 0 0 0 1px var(--ink-line);overflow:hidden}
-.bar i{display:block;height:100%;background:var(--pen);border-radius:4px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar{height:6px;border-radius:3px;background:var(--bg2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:3px}
 .bar.thin{height:4px}
 .lbar{display:grid;grid-template-columns:1fr auto;gap:2px var(--s3);padding:var(--s2) 0}
 .lbar .bar{grid-column:1/-1}
 .chart{width:100%;height:auto;overflow:visible}
 .chart .gl{stroke:var(--ln2);stroke-width:1}
-.chart .bx{fill:var(--pen);opacity:.82} .chart .bx.dim{opacity:.32} .chart .bx.now{opacity:1}
-.chart .ln{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.chart .pt{fill:var(--pen);stroke:var(--bg);stroke-width:2}
+.chart .bx{fill:var(--ac);opacity:.82} .chart .bx.dim{opacity:.32} .chart .bx.now{opacity:1}
+.chart .ln{fill:none;stroke:var(--ac);stroke-width:2}
+.chart .pt{fill:var(--bg);stroke:var(--ac);stroke-width:2}
 .chart text{fill:var(--mu);font:500 11px var(--font)}
 .legend{display:flex;gap:var(--s4);color:var(--mu);font-size:var(--t1);margin-top:var(--s2)}
 .stack{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bg2);gap:2px}
-.stack i{display:block;height:100%;background:var(--pen)} .stack i:nth-child(2){opacity:.55} .stack i:nth-child(3){opacity:.25}
+.stack i{display:block;height:100%;background:var(--ac)} .stack i:nth-child(2){opacity:.55} .stack i:nth-child(3){opacity:.25}
 
 /* ---------- alt menü ---------- */
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--ln);padding-bottom:var(--sb)}
 #tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 #tabs button{height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mu);font-size:11.5px;font-weight:560;position:relative}
 #tabs button.on{color:var(--tx)}
-#tabs button.on .ic{color:var(--ink)}
-#tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--pen)}
+#tabs button.on .ic{color:var(--ac)}
 #tabs .dot{position:absolute;top:10px;left:calc(50% + 8px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ac);color:var(--ac-ink);font-size:10px;font-weight:700;line-height:16px}
 
 /* ---------- alt sayfa (sheet) ---------- */
@@ -222,78 +220,10 @@ textarea.inp{height:auto;min-height:88px;padding:var(--s3) var(--s4);resize:vert
 .pick label{position:relative}
 .pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .opts{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s2)}
-.opts{justify-items:center}
-.opts button{width:48px;height:48px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink-line);color:var(--ink);font-size:var(--t4);font-weight:620}
-.opts button.on{background:var(--pen);color:var(--pen-ink);box-shadow:none;animation:mark .28s ease-out}
+.opts button{height:52px;border-radius:var(--r2);box-shadow:inset 0 0 0 1px var(--ln);font-size:var(--t4);font-weight:620}
+.opts button.on{background:var(--ac);color:var(--ac-ink);box-shadow:none}
 .dots{display:flex;flex-wrap:wrap;gap:6px;margin:var(--s3) 0}
 .dots i{width:10px;height:10px;border-radius:50%;background:var(--bg2)} .dots i.a{background:var(--ac-mid)} .dots i.c{outline:2px solid var(--ac);outline-offset:1px}
-
-
-/* ---------- OPTİK FORM bileşenleri ---------- */
-/* kenar zamanlama işaretleri: gerçek optik formdaki siyah çizgiler */
-body::before{content:"";position:fixed;top:0;bottom:0;right:6px;width:5px;z-index:1;pointer-events:none;opacity:.8;
-  background:repeating-linear-gradient(to bottom,var(--pen) 0 12px,transparent 12px 30px)}
-@media (min-width:640px){body::before{right:calc(50% - 300px)}}
-/* adı kutulu harflerle: formdaki AD SOYAD alanı */
-.namebox{display:flex;flex-wrap:wrap;gap:3px;margin:0}
-.namebox i{font-style:normal;display:grid;place-items:center;width:30px;height:38px;box-shadow:inset 0 0 0 1px var(--ink-line);border-radius:3px;font-size:var(--t4);font-weight:650;color:var(--tx)}
-.namebox.an i{animation:cell .35s ease-out backwards}
-.namebox i.sp{box-shadow:none;width:10px}
-@keyframes cell{from{opacity:0;transform:translateY(-4px)}}
-.formlbl{color:var(--ink);font-size:var(--t1);font-weight:600;margin:0 0 var(--s2)}
-/* yuvarlaklar */
-.bub{display:flex;flex-wrap:wrap;gap:8px}
-.bub i{position:relative;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink-line);overflow:hidden}
-.bub i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--pen);transform:scale(var(--f,0));transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
-.bub i.f{--f:1;box-shadow:none}
-.bub i.p::after{transform:none;background:conic-gradient(var(--pen) calc(var(--p)*1turn),transparent 0)}
-.bub i.new::after{animation:fill .55s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--d,0)*45ms)}
-.bub.done i::after{animation:wave .9s ease-in-out;animation-delay:calc(var(--i,0)*40ms)}
-@keyframes fill{from{transform:scale(0)}}
-@keyframes wave{40%{transform:scale(.55)}}
-@keyframes mark{from{transform:scale(.6)}}
-.bubcap{display:flex;justify-content:space-between;gap:var(--s3);color:var(--mu);font-size:var(--t1);margin-top:var(--s2)}
-.go{display:flex;align-items:center;justify-content:center;gap:var(--s3);width:100%;height:72px;margin-top:var(--s5);border-radius:36px;background:var(--pen);color:var(--pen-ink);font-size:var(--t4);font-weight:650;transition:transform .1s}
-.go:active{transform:scale(.98)}
-.go .ic{width:26px;height:26px}
-.go.live{background:none;color:var(--tx);box-shadow:inset 0 0 0 2px var(--pen)}
-.sublink{display:block;margin:var(--s3) auto 0;color:var(--tx2);font-size:var(--t2);font-weight:560;padding:var(--s2)}
-.fold{margin-top:var(--s6);border-top:1px solid var(--ink-line)}
-.fold>button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:var(--s4) 0;font-size:var(--t3);font-weight:640}
-.fold>button .ic{transition:transform .2s;color:var(--ink)}
-.fold.on>button .ic{transform:rotate(90deg)}
-.fold .peek{display:flex;gap:var(--s4);color:var(--mu);font-size:var(--t2);font-weight:450}
-.fold .peek b{color:var(--tx);font-weight:620}
-.fold .body{animation:fade .25s ease-out}
-@keyframes fade{from{opacity:0;transform:translateY(-4px)}}
-/* yıllık takvim */
-.calwrap{overflow-x:auto;direction:rtl;margin:0 calc(-1*var(--s2));padding:0 var(--s2);scrollbar-width:none}.calwrap::-webkit-scrollbar{display:none}
-.cal{width:max(100%,600px);height:auto;direction:ltr}
-.cal circle{fill:var(--pen)} .cal circle.z{fill:none;stroke:var(--ink-line);stroke-width:.8}
-.cal circle.t{stroke:var(--ink);stroke-width:1.4}
-.cal text{fill:var(--mu);font:500 8px var(--font)}
-.calkey{display:flex;align-items:center;gap:5px;color:var(--mu);font-size:var(--t1);margin-top:var(--s2)}
-.calkey i{width:10px;height:10px;border-radius:50%;background:var(--pen)} .calkey i.z{background:none;box-shadow:inset 0 0 0 1px var(--ink-line)}
-/* yuvarlak sütun grafiği */
-.bch circle{fill:var(--pen)} .bch circle.e{fill:none;stroke:var(--ink-line);stroke-width:1} .bch circle.h{fill:var(--ink)}
-.bch text{fill:var(--mu);font:500 11px var(--font)} .bch text.on{fill:var(--tx);font-weight:700}
-.bch .gl{stroke:var(--ln2)}
-/* canlı halka (zamanlayıcı) */
-.ring{position:relative;width:min(84vw,340px);aspect-ratio:1;margin:var(--s5) auto var(--s2)}
-.ring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.ring circle.o{fill:none;stroke:var(--ink-line);stroke-width:1.5}
-.ring circle.k{fill:var(--pen);transform-box:fill-box;transform-origin:center;transform:scale(0);transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
-.ring circle.k.f{transform:scale(1)}
-.ring .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .clock{margin:0;font-size:clamp(56px,17vw,92px)}
-.ring .clock.long{font-size:clamp(44px,13vw,70px)}
-.ring .lap{color:var(--ink);font-size:var(--t1);font-weight:600;margin-top:var(--s2)}
-/* kutlama */
-.cheer{position:fixed;left:50%;top:38%;z-index:70;transform:translate(-50%,-50%);pointer-events:none;text-align:center;animation:cheer 1.8s ease-out forwards}
-.cheer .ring2{width:120px;height:120px;margin:0 auto;border-radius:50%;background:var(--pen);display:grid;place-items:center;color:var(--pen-ink)}
-.cheer .ring2 .ic{width:56px;height:56px;stroke-width:2.4}
-.cheer b{display:block;margin-top:var(--s3);font-size:var(--t4);font-weight:700;color:var(--tx);background:var(--bg);padding:var(--s1) var(--s3);border-radius:var(--r2)}
-@keyframes cheer{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-56%)}}
 
 /* ---------- bildirim ---------- */
 #toasts{position:fixed;left:0;right:0;bottom:calc(76px + var(--sb));z-index:60;display:flex;flex-direction:column;align-items:center;gap:var(--s2);pointer-events:none;padding:0 var(--s4)}
@@ -578,7 +508,7 @@ if (typeof module === 'object' && module.exports) module.exports = {MIN, DAY, IS
 /* =========================================================
    ÇEKİRDEK: yardımcılar, depolama, ayarlar, veri modeli
    ========================================================= */
-const VER = '5.1.0';
+const VER = '5.0.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -985,107 +915,11 @@ function lineChart(vals, labels, h = 110){
   const W = 320, H = h, pb = 18, pts = vals.map((v, i) => v == null ? null : [vals.length > 1 ? i * W / (vals.length - 1) : W / 2, (H - pb) - (H - pb - 8) * v / 100]);
   let s = '<svg class="chart" viewBox="-6 0 ' + (W + 12) + ' ' + H + '" role="img" aria-label="Verim yüzdesi">';
   [50, 100].forEach(v => { const y = (H - pb) - (H - pb - 8) * v / 100; s += '<line class="gl" x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '"/><text x="' + W + '" y="' + (y - 3) + '" text-anchor="end">%' + v + '</text>'; });
-  let d = '', open = false; pts.forEach(p => { if (!p) return; d += (open ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); open = true; });
+  let d = '', open = false; pts.forEach(p => { if (!p){ open = false; return; } d += (open ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); open = true; });
   if (d) s += '<path class="ln" d="' + d + '"/>';
-  pts.forEach((p, i) => { if (p) s += '<circle class="pt" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4.5"><title>' + esc(labels[i]) + ': %' + vals[i] + '</title></circle>'; });
+  pts.forEach((p, i) => { if (p) s += '<circle class="pt" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3"><title>' + esc(labels[i]) + ': %' + vals[i] + '</title></circle>'; });
   vals.forEach((v, i) => { if (labels[i] && (vals.length <= 14 || i % 5 === 0)) s += '<text x="' + (vals.length > 1 ? i * W / (vals.length - 1) : W / 2).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + esc(labels[i]) + '</text>'; });
   return s + '</svg>';
-}
-
-/* =========================================================
-   OPTİK FORM görselleri: yuvarlaklar, yıllık takvim, halka, kutlama
-   ========================================================= */
-function nameBox(name){
-  const w = String(name || '').trim().split(/\s+/)[0].toLocaleUpperCase('tr').slice(0, 10);
-  if (!w) return '';
-  const an = !ui.nbDone; ui.nbDone = true;
-  return '<div class="namebox' + (an ? ' an' : '') + '" aria-label="' + esc(w) + '">' + [...w].map((c, i) => '<i style="animation-delay:' + (i * 40) + 'ms">' + esc(c) + '</i>').join('') + '</div>';
-}
-/* günlük hedef: haftalık hedefin 7'de biri, 30 dakikalık yuvarlaklar */
-const BUB = 30;
-function dailyBubbles(){ return clamp(Math.round(weeklyGoalH() * 60 / 7 / BUB), 2, 30); }
-function bubbleGoal(min, n){
-  const full = Math.min(n, Math.floor(min / BUB)), part = full < n ? (min % BUB) / BUB : 0;
-  const from = ui.lastFill == null ? 0 : ui.lastFill, done = full >= n;
-  ui.lastFill = full;
-  let h = '<div class="bub' + (done && ui.lastDone === false ? ' done' : '') + '" role="img" aria-label="Günlük hedefin ' + n + ' yuvarlağından ' + full + ' tanesi dolu">';
-  for (let i = 0; i < n; i++){
-    if (i < full) h += '<i class="f' + (i >= from ? ' new' : '') + '" style="--d:' + (i - from) + ';--i:' + i + '"></i>';
-    else if (i === full && part > .02) h += '<i class="p" style="--p:' + part.toFixed(3) + '"></i>';
-    else h += '<i></i>';
-  }
-  ui.lastDone = done;
-  return h + '</div>';
-}
-/* yıllık çalışma takvimi: her gün bir yuvarlak, çok çalıştıkça koyulaşır */
-function yearCal(){
-  const map = dayMinMap(), today = todayKey(), dow = dowMon(dayStart(today)), days = 52 * 7 + dow + 1;
-  const start = addDays(today, -(days - 1)), C = 6.1, top = 12;
-  let s = '<svg class="cal" viewBox="0 0 ' + (53 * C + 2).toFixed(0) + ' ' + (top + 7 * C + 2) + '" role="img" aria-label="Son bir yılın çalışma takvimi">', act = 0, tot = 0;
-  for (let i = 0; i < days; i++){
-    const k = addDays(start, i), col = Math.floor(i / 7), row = i % 7, m = map[k] || 0;
-    if (k.slice(8) === '01' || i === 0 && int(k.slice(8)) < 8) s += '<text x="' + (col * C + 1).toFixed(1) + '" y="8">' + MONTHS[int(k.slice(5, 7)) - 1].slice(0, 3) + '</text>';
-    const cx = (col * C + C / 2 + 1).toFixed(1), cy = (top + row * C + C / 2).toFixed(1);
-    if (m) { act++; tot += m; }
-    const op = !m ? 0 : m < 60 ? .28 : m < 180 ? .52 : m < 360 ? .78 : 1;
-    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (m ? 2.5 : 2.2) + '" class="' + (m ? '' : 'z') + (k === today ? ' t' : '') + '"' + (m ? ' style="opacity:' + op + '"' : '') + '><title>' + shortDate(dayStart(k)) + ': ' + (m ? fmtMin(m) : 'çalışma yok') + '</title></circle>';
-  }
-  s += '</svg>';
-  return {svg:s, act, tot};
-}
-function yearCalSec(){
-  const c = yearCal();
-  return '<div class="sec"><h2>Son bir yıl<span class="mu">' + c.act + ' gün çalıştın</span></h2><div class="calwrap">' + c.svg + '</div>' +
-    '<div class="calkey"><span>az</span><i class="z"></i><i style="opacity:.28"></i><i style="opacity:.52"></i><i style="opacity:.78"></i><i></i><span>çok</span><span style="flex:1"></span><span>1 sa · 3 sa · 6 sa</span></div></div>';
-}
-/* yuvarlak sütun grafiği: her yuvarlak belli bir süre */
-function bubbleChart(vals, labels, hi = -1){
-  const W = 320, H = 156, pb = 18, n = vals.length, cell = Math.min(W / n, 15), r = cell * .36, fit = Math.floor((H - pb - 4) / cell);
-  const mx = Math.max(0, ...vals), unit = [30, 60, 90, 120, 180, 240, 360].find(u => Math.ceil(mx / u) <= fit) || 360;
-  let s = '<svg class="chart bch" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Günlük çalışma süresi, her yuvarlak ' + fmtMin(unit) + '">';
-  s += '<line class="gl" x1="0" x2="' + W + '" y1="' + (H - pb + 1) + '" y2="' + (H - pb + 1) + '"/>';
-  vals.forEach((v, i) => {
-    const cx = (i * (W / n) + W / n / 2).toFixed(1), full = Math.floor(v / unit), rest = (v % unit) / unit, cls = i === hi ? 'h' : '';
-    let g = '<g><title>' + esc(labels[i]) + ': ' + fmtMin(v) + '</title>';
-    if (!v) g += '<circle class="e" cx="' + cx + '" cy="' + (H - pb - cell / 2).toFixed(1) + '" r="' + r.toFixed(1) + '"/>';
-    for (let j = 0; j < full; j++) g += '<circle class="' + cls + '" cx="' + cx + '" cy="' + (H - pb - cell / 2 - j * cell).toFixed(1) + '" r="' + r.toFixed(1) + '"/>';
-    if (rest > .05) g += '<circle class="' + cls + '" cx="' + cx + '" cy="' + (H - pb - cell / 2 - full * cell).toFixed(1) + '" r="' + (r * Math.sqrt(rest)).toFixed(1) + '"/>';
-    s += g + '</g>';
-    if (labels[i] && (n <= 14 || i % 5 === 0 || i === hi)) s += '<text x="' + cx + '" y="' + (H - 3) + '" text-anchor="middle"' + (i === hi ? ' class="on"' : '') + '>' + esc(labels[i]) + '</text>';
-  });
-  return s + '</svg><div class="legend"><span>Her yuvarlak ' + fmtMin(unit) + '</span>' + (mx ? '<span>En çok ' + fmtMin(mx) + '</span>' : '') + '</div>';
-}
-/* zamanlayıcı halkası: 12 yuvarlak, saat yönünde dolar */
-const RING_N = 12;
-function ringHtml(){
-  let s = '<svg viewBox="-50 -50 100 100" aria-hidden="true">';
-  for (let i = 0; i < RING_N; i++){
-    const a = (i / RING_N) * Math.PI * 2 - Math.PI / 2, x = (Math.cos(a) * 44).toFixed(2), y = (Math.sin(a) * 44).toFixed(2);
-    s += '<circle class="o" cx="' + x + '" cy="' + y + '" r="4.6"/><circle class="k" data-k="' + i + '" cx="' + x + '" cy="' + y + '" r="4.6"/>';
-  }
-  return s + '</svg>';
-}
-function updateRing(frac){
-  const ks = document.querySelectorAll('#timer .ring circle.k'); if (!ks.length) return;
-  const t = clamp(frac, 0, 1) * RING_N, full = Math.floor(t), part = t - full;
-  ks.forEach((c, i) => {
-    if (i < full){ c.classList.add('f'); c.style.transform = ''; }
-    else { c.classList.remove('f'); c.style.transform = i === full ? 'scale(' + Math.sqrt(part).toFixed(3) + ')' : ''; }
-  });
-}
-/* kısa kutlama */
-function cheer(text, icon = 'check'){
-  try {
-    const d = document.createElement('div'); d.className = 'cheer'; d.setAttribute('role', 'status');
-    d.innerHTML = '<div class="ring2">' + ic(icon) + '</div><b>' + esc(text) + '</b>';
-    document.body.appendChild(d); setTimeout(() => d.remove(), 1900); vib([20, 40, 20]);
-  } catch (e) {}
-}
-function checkCheer(){
-  const tk = todayKey(), c = Store.get('cheer', {}), tm = dayMin(tk), n = dailyBubbles(), st = streakNow();
-  if (c.d !== tk){ c.d = tk; c.g = false; c.s = false; }
-  if (!c.g && tm >= n * BUB){ c.g = true; c.s = c.s || st.todayDone; Store.save('cheer', c); cheer('Günlük hedef tamam'); return; }
-  if (!c.s && st.todayDone){ c.s = true; Store.save('cheer', c); cheer('Seri ' + st.cur + ' gün', 'flame'); }
 }
 
 /* =========================================================
@@ -1232,7 +1066,8 @@ function renderTimer(){
   const brk = s.mode === 'pomo' && s.pomo.phase !== 'work';
   el.innerHTML = '<div class="in">' +
     '<div class="top" style="margin:0"><div><h1 style="font-size:var(--t4)">' + esc(lname(s.exam, s.lesson)) + '</h1><p class="sub">' + typeName(s.tur) + (s.topic ? ' · ' + esc(s.topic) : '') + '</p></div></div>' +
-    '<div class="ring">' + ringHtml() + '<div class="ctr"><div id="clk" class="clock' + (s.pausedAt ? ' paused' : '') + '">00:00</div><div id="lap" class="lap"></div></div></div><div id="ph" class="phase"></div>' +
+    '<div id="clk" class="clock' + (s.pausedAt ? ' paused' : '') + '">00:00</div><div id="ph" class="phase"></div>' +
+    (s.mode !== 'free' ? '<div class="bar thin" style="margin:16px 0 0"><i id="tbar" style="width:0%"></i></div>' : '') +
     '<div class="btns" style="margin-top:32px">' +
       (brk ? '<button class="btn lg ln" data-act="skipBreak">' + ic('skip') + ' Molayı atla</button>' : '<button class="btn lg ln" data-act="pause">' + ic(s.pausedAt ? 'play' : 'pause') + (s.pausedAt ? ' Devam et' : ' Duraklat') + '</button>') +
       '<button class="btn lg pr" data-act="finish">' + ic('stop') + ' Bitir</button></div>' +
@@ -1243,13 +1078,13 @@ function renderTimer(){
   TL.mount(); updateClock();
 }
 function updateClock(){
-  const s = SES; if (!s) return; const now = Date.now(), c = $('#clk'), ph = $('#ph'), lap = $('#lap'); if (!c) return;
-  let txt, sub, frac = 0, lt = '';
-  if (s.mode === 'pomo'){ const len = phaseLen(s), el = phaseElapsed(s, now); txt = fmtClock(Math.max(0, len - el)); frac = el / len; sub = PH[s.pomo.phase] + ' · ' + s.pomo.round + '/' + s.pomo.rounds + ' · toplam ' + fmtMin(workMs(s, now) / MIN); lt = 'Her yuvarlak ' + r1(len / MIN / RING_N).toString().replace('.', ',') + ' dk'; }
-  else if (s.mode === 'timed'){ const w = workMs(s, now), T = s.targetMin * MIN; txt = fmtClock(Math.max(0, T - w)); frac = w / T; sub = s.targetMin + ' dakikalık çalışma'; lt = 'Her yuvarlak ' + r1(s.targetMin / RING_N).toString().replace('.', ',') + ' dk'; }
-  else { const w = workMs(s, now), hrs = Math.floor(w / 3600000); txt = fmtClock(w); sub = 'Serbest çalışma'; frac = (w % 3600000) / 3600000; lt = hrs ? hrs + ' saat tamamlandı' : 'Her yuvarlak 5 dk'; }
+  const s = SES; if (!s) return; const now = Date.now(), c = $('#clk'), ph = $('#ph'), bar = $('#tbar'); if (!c) return;
+  let txt, sub, frac = 0;
+  if (s.mode === 'pomo'){ const len = phaseLen(s), el = phaseElapsed(s, now); txt = fmtClock(Math.max(0, len - el)); frac = el / len; sub = PH[s.pomo.phase] + ' · ' + s.pomo.round + '/' + s.pomo.rounds + ' · toplam ' + fmtMin(workMs(s, now) / MIN); }
+  else if (s.mode === 'timed'){ const w = workMs(s, now), T = s.targetMin * MIN; txt = fmtClock(Math.max(0, T - w)); frac = w / T; sub = s.targetMin + ' dakikalık çalışma'; }
+  else { txt = fmtClock(workMs(s, now)); sub = 'Serbest çalışma'; }
   if (s.pausedAt) sub = 'Duraklatıldı · ' + sub;
-  c.textContent = txt; c.classList.toggle('long', txt.length > 5); ph.textContent = sub; if (lap) lap.textContent = lt; updateRing(frac);
+  c.textContent = txt; ph.textContent = sub; if (bar) bar.style.width = clamp(frac * 100, 0, 100).toFixed(1) + '%';
   document.title = txt + ' · YKS Arena';
 }
 function tick(){
@@ -1659,31 +1494,24 @@ const ui = {view:'home', sub:null, sTab:'timer', aTab:null, rKind:'week', rOff:0
 /* ---------- BUGÜN ---------- */
 function vHome(){
   const now = Date.now(), tk = todayKey(), tm = dayMin(tk), recs = studyRecs().filter(r => dk(r.ts) === tk).reverse();
-  const v = weightedVerim(recs), sl = sleepOf(tk), st = streakNow(), due = dueQ().length, n = dailyBubbles();
+  const v = weightedVerim(recs), sl = sleepOf(tk), st = streakNow(), due = dueQ().length;
   const w = periodRange('week', now), ws = summarize(R, w.a, w.b), gi = goalInfo(ws.min, weeklyGoalH(), w.a, w.b, now);
-  const de = daysToExam(), live = Social.started ? Social.liveFriends().length : 0, inv = Social.started ? Social.invites.length : 0;
-  let h = '<div class="top"><div>' + (P.name ? '<p class="formlbl">Adı</p>' + nameBox(P.name) : '<h1>Bugün</h1>') + '<p class="sub" style="margin-top:8px">' + longDate(now) + (de != null && de >= 0 ? ' · ' + TRACKS[track()].cd + ' ' + de + ' gün' : '') + '</p></div><button class="ava" data-go="me" aria-label="Profil">' + esc(initials(P.name)) + '</button></div>';
-  h += '<div class="hero" style="margin-top:32px"><div class="lbl">Bugün çalıştın</div>' + hm(tm) + '</div>';
-  h += bubbleGoal(tm, n) + '<div class="bubcap"><span>Her yuvarlak 30 dk</span><span>' + (tm >= n * BUB ? 'Günlük hedef tamam' : 'Hedef ' + fmtMin(n * BUB) + ', ' + fmtMin(n * BUB - tm) + ' kaldı') + '</span></div>';
-  h += SES ? '<button class="go live" data-act="openTimer">' + ic('timer') + ' Oturuma dön: ' + esc(shortL(lname(SES.exam, SES.lesson))) + '</button>'
-           : '<button class="go" data-act="goTimer">' + ic('play') + ' Çalışmaya başla</button>';
-  h += '<button class="sublink" data-act="goLog">Bitirdiğin bir çalışmayı ekle</button>';
-  const open = !!ui.hOpen, badge = (due ? 1 : 0) + (live ? 1 : 0) + (inv ? 1 : 0);
-  h += '<div class="fold' + (open ? ' on' : '') + '"><button data-act="hFold" aria-expanded="' + open + '"><span>Bugünün özeti</span><span class="peek">' + (open ? '' : '<span>Seri <b>' + st.cur + '</b></span><span>Hafta <b>%' + gi.pct + '</b></span>' + (badge ? '<span><b class="good">' + badge + ' yeni</b></span>' : '')) + ic('right') + '</span></button>';
-  if (open){
-    h += '<div class="body"><div class="meta" style="margin:0 0 16px"><span>Verim <b>' + (v != null ? '%' + v : '–') + '</b></span><button class="link" style="padding:0" data-act="editSleep">' + (sl != null ? '<span class="tx2" style="font-weight:400">Uyku</span> <b style="color:var(--tx)">' + fmtMin(sl) + '</b>' : 'Uykunu gir') + '</button></div>';
-    h += '<p class="formlbl">Bu hafta · ' + weeklyGoalH() + ' saat hedef</p><div style="display:flex;align-items:baseline;gap:8px">' + hm(ws.min, 'mid') + '<span class="mu sm">%' + gi.pct + '</span></div><div class="bar" style="margin:12px 0 8px"><i style="width:' + gi.pct + '%"></i></div>' +
-      '<p class="sm tx2" style="margin:0 0 8px">' + (gi.reached ? 'Haftalık hedefini tamamladın.' : 'Hedefe ' + fmtMin(gi.left) + ' kaldı' + (gi.daysLeft && gi.perDay <= 14 * 60 ? ', günde yaklaşık ' + fmtMin(gi.perDay) + '.' : '.')) + '</p>';
-    h += '<div class="rows">' +
-      '<div class="row">' + ic('flame') + '<span class="t"><b>Seri: ' + st.cur + ' gün</b><span>' + (st.todayDone ? 'Bugün sayıldı' : 'Bugün ' + fmtMin(Math.max(0, (Number(S.streakMin) || 30) - tm)) + ' daha çalışırsan sayılır') + '</span></span><span class="v">' + st.best + ' gün<span>rekor</span></span></div>' +
-      '<button class="row" data-go="archive">' + ic('repeat') + '<span class="t"><b>' + (due ? 'Bugün tekrar edilecek ' + due + ' soru' : 'Bugün tekrar yok') + '</b><span>Soru Arşivi</span></span>' + ic('right', 's') + '</button>' +
-      (live ? '<button class="row" data-go="me/friends"><span class="live"></span><span class="t"><b>' + live + ' arkadaşın şu an çalışıyor</b></span>' + ic('right', 's') + '</button>' : '') +
-      (inv ? '<button class="row" data-go="me/friends">' + ic('users') + '<span class="t"><b>' + inv + ' arkadaşlık isteği</b></span>' + ic('right', 's') + '</button>' : '') + '</div>';
-    h += '<div class="sec"><h2>Bugünkü kayıtlar<span class="mu">' + recs.length + '</span></h2>' + (recs.length ? recList(recs) : '<p class="mu sm">Henüz kayıt yok.</p>') + '</div>';
-    h += '<button class="btn gh w" style="margin-top:16px" data-act="sendDay">' + ic('send') + ' Koça günlük rapor gönder</button></div>';
-  }
-  h += '</div>';
-  setTimeout(checkCheer, 450);
+  const de = daysToExam(), live = Social.started ? Social.liveFriends().length : 0;
+  let h = '<div class="top"><div><h1>' + (P.name ? 'Merhaba ' + esc(P.name.split(' ')[0]) : 'Bugün') + '</h1><p class="sub">' + longDate(now) + (de != null && de >= 0 ? ' · ' + TRACKS[track()].cd + ' ' + de + ' gün' : '') + '</p></div><button class="ava" data-go="me" aria-label="Profil">' + esc(initials(P.name)) + '</button></div>';
+  if (SES) h += '<button class="row tap" data-act="openTimer" style="border:0;background:var(--ac-soft);border-radius:var(--r2);padding:12px 16px;margin-bottom:16px">' + ic('timer') + '<span class="t"><b>Devam eden oturum</b><span>' + esc(lname(SES.exam, SES.lesson)) + '</span></span>' + ic('right', 's') + '</button>';
+  h += '<div class="hero"><div class="lbl">Bugün çalıştın</div>' + hm(tm) +
+    '<div class="meta"><span>Verim <b>' + (v != null ? '%' + v : '–') + '</b></span><button class="link" style="padding:0" data-act="editSleep">' + (sl != null ? '<span class="tx2" style="font-weight:400">Uyku</span> <b style="color:var(--tx)">' + fmtMin(sl) + '</b>' : 'Uykunu gir') + '</button></div></div>' +
+    '<div class="btns"><button class="btn pr lg" data-act="goTimer">' + ic('timer') + ' Zamanlayıcı</button><button class="btn ln lg" data-act="goLog">' + ic('plus') + ' Kayıt ekle</button></div>';
+  h += '<div class="sec"><h2>Bu hafta<span class="mu">' + weeklyGoalH() + ' saat hedef</span></h2><div style="display:flex;align-items:baseline;gap:8px">' + hm(ws.min, 'mid') + '<span class="mu sm">%' + gi.pct + '</span></div><div class="bar" style="margin:12px 0 8px"><i style="width:' + gi.pct + '%"></i></div>' +
+    '<p class="sm tx2" style="margin:0">' + (gi.reached ? 'Haftalık hedefini tamamladın.' : 'Hedefe ' + fmtMin(gi.left) + ' kaldı' + (gi.daysLeft && gi.perDay <= 14 * 60 ? ', günde yaklaşık ' + fmtMin(gi.perDay) + '.' : '.')) + '</p></div>';
+  h += '<div class="sec" style="padding-top:0;border-top:0;margin-top:24px"><div class="rows">' +
+    '<div class="row">' + ic('flame') + '<span class="t"><b>Seri: ' + st.cur + ' gün</b><span>' + (st.todayDone ? 'Bugün sayıldı' : 'Bugün ' + fmtMin(Math.max(0, (Number(S.streakMin) || 30) - tm)) + ' daha çalışırsan sayılır') + '</span></span><span class="v">' + st.best + ' gün<span>rekor</span></span></div>' +
+    '<button class="row" data-go="archive">' + ic('repeat') + '<span class="t"><b>' + (due ? 'Bugün tekrar edilecek ' + due + ' soru' : 'Bugün tekrar yok') + '</b><span>Soru Arşivi</span></span>' + ic('right', 's') + '</button>' +
+    (live ? '<button class="row" data-go="me/friends"><span class="live"></span><span class="t"><b>' + live + ' arkadaşın şu an çalışıyor</b></span>' + ic('right', 's') + '</button>' : '') +
+    (Social.started && Social.invites.length ? '<button class="row" data-go="me/friends">' + ic('users') + '<span class="t"><b>' + Social.invites.length + ' arkadaşlık isteği</b></span>' + ic('right', 's') + '</button>' : '') +
+    '</div></div>';
+  h += '<div class="sec"><h2>Bugünkü kayıtlar<span class="mu">' + recs.length + '</span></h2>' + (recs.length ? recList(recs) : '<p class="mu sm">Henüz kayıt yok. Zamanlayıcıyı başlat ya da bitirdiğin bir çalışmayı ekle.</p>') + '</div>';
+  h += '<button class="btn gh w" style="margin-top:16px" data-act="sendDay">' + ic('send') + ' Koça günlük rapor gönder</button>';
   return h;
 }
 function recList(recs){
@@ -1784,7 +1612,7 @@ function vReport(){
     c.warnings.forEach(w => { h += '<div class="note warn">' + esc(w.replace('⚠️ ', '')) + '</div>'; });
     const keys = Object.keys(cur.days), lab = keys.map(x => k === 'week' ? WD3[dowMon(dayStart(x))] : String(int(x.slice(8))));
     const hi = keys.indexOf(todayKey());
-    h += '<div class="sec"><h2>Günlük süre</h2>' + bubbleChart(keys.map(x => cur.days[x]), lab, hi) + '</div>';
+    h += '<div class="sec"><h2>Günlük süre</h2>' + barChart(keys.map(x => cur.days[x]), lab, hi) + '</div>';
     if (keys.some(x => cur.dayVerim[x] != null)) h += '<div class="sec"><h2>Verim</h2>' + lineChart(keys.map(x => cur.dayVerim[x]), lab) + '</div>';
     if (c.sleepText) h += '<div class="sec"><h2>Uyku ve verim</h2><p>' + esc(c.sleepText) + '</p></div>';
   } else {
@@ -1798,7 +1626,6 @@ function vReport(){
     h += '<div class="sec"><h2>Çalışma türü</h2><div class="stack"><i style="width:' + (t.soru / tot * 100) + '%"></i><i style="width:' + (t.konu / tot * 100) + '%"></i><i style="width:' + (t.video / tot * 100) + '%"></i></div><div class="legend"><span>Soru ' + fmtMin(t.soru) + '</span><span>Konu ' + fmtMin(t.konu) + '</span><span>Video ' + fmtMin(t.video) + '</span></div></div>';
   }
   h += vAnalysis(p.a, p.b);
-  if (k !== 'day' && ui.rOff === 0) h += yearCalSec();
   if (cur.min || wc) h += '<button class="btn pr lg w" style="margin-top:32px" data-act="sendRep">' + ic('send') + ' Koça ' + {day:'günlük', week:'haftalık', month:'aylık'}[k] + ' rapor gönder</button>';
   else h += '<div class="empty" style="padding-top:16px">Bu dönem için kayıt yok.</div>';
   if (k === 'month') h += '<button class="btn gh w" style="margin-top:8px" data-act="wrap">' + ic('gift') + ' ' + new Date(p.a + IST).getUTCFullYear() + ' yıl özeti</button>';
@@ -1828,7 +1655,7 @@ function vMe(){
   const st = streakNow(), tot = studyRecs().reduce((a, r) => a + r.sureDk, 0);
   return usageCard() + '<div class="top" style="align-items:center"><div style="display:flex;gap:16px;align-items:center"><div class="ava lg">' + esc(initials(P.name)) + '</div><div><h1>' + esc(P.name || 'Misafir') + '</h1><p class="sub">' + TRACKS[track()].n + ' · ' + (Cloud.user ? 'Google hesabı bağlı' : 'misafir') + '</p></div></div><button class="btn s ln" data-act="editName">Düzenle</button></div>' +
     '<div class="stats" style="margin-top:0"><div><div class="mid">' + Math.floor(tot / 60) + '<small>sa</small></div><div class="k">toplam</div></div><div><div class="mid">' + st.best + '</div><div class="k">en uzun seri</div></div><div><div class="mid">' + archive().filter(w => !w.del && w.status === 'ogrenildi').length + '</div><div class="k">öğrenilen soru</div></div></div>' +
-    yearCalSec() + '<div class="rows" style="margin-top:16px">' +
+    '<div class="rows" style="margin-top:16px">' +
       navRow('me/coach', 'message', 'Koçum', S.coachName ? esc(S.coachName) : 'Rapor göndereceğin kişi', phoneNorm(S.coachPhone) ? '' : 'Ekle') +
       navRow('me/goals', 'target', 'Hedefler', weeklyGoalH() + ' sa haftalık, ' + monthlyGoalH() + ' sa aylık') +
       navRow('me/exam', 'book', 'Sınav ve dersler', TRACKS[track()].n + (track() === 'yks' ? ' · ' + (FIELDS[S.field] || FIELDS.SAY).n : '')) +
@@ -2133,7 +1960,6 @@ function go(path){ const [v, sub] = String(path).split('/'); ui.view = v; ui.sub
 const A = {
   shClose:() => { if (SH && SH.dismiss) closeSheet(); },
   shBtn:async el => { const b = SH && SH.buttons[int(el.dataset.i)]; if (!b) return; const keep = b.f ? await b.f() : undefined; if (keep !== false && SH && SH.buttons.includes(b)) closeSheet(); },
-  hFold:() => { ui.hOpen = !ui.hOpen; render(); },
   goTimer:() => { ui.view = 'study'; ui.sTab = 'timer'; ui.sub = null; render(); },
   goLog:() => { ui.view = 'study'; ui.sTab = 'log'; ui.sub = null; render(); },
   openTimer:() => showTimer(),
