@@ -503,12 +503,123 @@ function buildPeriod(c, compact){
 // WhatsApp bağlantısı çok uzarsa kısa sürüm
 function fitReport(build, c, maxEnc = 6000){ let t = build(c, false); if (encodeURIComponent(t).length > maxEnc) t = build(c, true); return t; }
 
-if (typeof module === 'object' && module.exports) module.exports = {MIN, DAY, IST, dayNo, dk, dayStart, sod, sow, som, nextMonth, addDays, dowMon, hourOf, longDate, shortDate, fmtMin, fmtClock, recType, isStudy, weightedVerim, periodRange, prevRange, summarize, pctChange, REVIEW_IV, reviewStep, streakInfo, sleepVerim, sleepVerimText, warnings, QUOTES, pickQuote, goalInfo, goalLine, goalAdvice, phoneNorm, waLink, buildDaily, buildPeriod, fitReport};
+/* ---------- eşitleme: iki cihazdaki listeyi birleştir ----------
+   Aynı id'de daha yeni olan (upd) kalır. gone: silinen kayıtların {id: silinme zamanı} listesi. */
+function mergeById(local, remote, gone = {}){
+  const m = new Map();
+  for (const x of local || []) if (x && x.id) m.set(x.id, x);
+  for (const x of remote || []) if (x && x.id){ const o = m.get(x.id); if (!o || (x.upd || 0) > (o.upd || 0)) m.set(x.id, x); }
+  return [...m.values()].filter(x => !(gone[x.id] && gone[x.id] >= (x.upd || 0)));
+}
+
+/* ---------- net nerede kaçıyor? ----------
+   recs: aynı sınavın deneme kayıtları. div: kaç yanlış bir doğruyu götürür.
+   Ders kaybı = soru - net. Konu kaybı, konusu işaretlenmiş yanlış ve boşlardan gelir. */
+function lostNets(recs, div){
+  const L = {}, T = {}, seen = {};
+  for (const r of recs){
+    for (const d of r.detay || []){ if (!d || !d.ders || !(d.soru > 0)) continue; const o = L[d.ders] = L[d.ders] || {ders:d.ders, lost:0, n:0, max:d.soru}; o.lost += Math.max(0, d.soru - (d.net || 0)); o.n++; }
+    for (const k of r.konular || []){
+      const key = k.ders + '|' + k.konu, o = T[key] = T[key] || {ders:k.ders, konu:k.konu, lost:0, y:0, b:0, n:0};
+      o.y += k.y || 0; o.b += k.b || 0; o.lost += (k.y || 0) * (1 + (div ? 1 / div : 0)) + (k.b || 0);
+      if (!seen[r.id + key]){ seen[r.id + key] = 1; o.n++; }
+    }
+  }
+  const out = o => Object.values(o).map(x => Object.assign(x, {lost:r2(x.lost)})).filter(x => x.lost > 0).sort((a, b) => b.lost - a.lost);
+  return {lessons:out(L).map(x => Object.assign(x, {avg:r1(x.lost / x.n)})), topics:out(T)};
+}
+
+/* ---------- ne çalışayım? ----------
+   min: eldeki süre. c.due: günü gelen soru sayısı. c.cands: öncelik sırasıyla
+   [{exam, lesson, topic, tur, why, max?}] (max: plandaki işin kalan dakikası).
+   Bölümlerin toplamı her zaman min eder. */
+function buildPack(min, c){
+  const out = [], cands = (c.cands || []).slice(), up5 = m => Math.ceil(m / 5) * 5;
+  let left = min;
+  if (!cands.length && !c.due) return out;
+  if (c.due > 0){
+    const n = cands.length ? Math.min(c.due, Math.max(1, Math.floor(min * .3 / 2.5))) : Math.min(c.due, Math.max(1, Math.floor(min / 2.5)));
+    const m = cands.length ? Math.min(left, up5(n * 2.5)) : min; out.push({kind:'rev', min:m, n, why:'Tekrar günü geldi'}); left -= m;
+  }
+  if (!cands.length) return out;
+  const nb = left <= 60 ? 1 : left <= 125 ? 2 : 3;
+  let brk = min >= 100 ? nb - 1 : 0, add = min >= 45 ? 5 : 0, w = left - brk * 10 - add, since = out.length ? out[0].min : 0;
+  const size = up5(w / nb), used = new Set(), work = [];
+  while (w > 0){
+    let i = cands.findIndex(x => !used.has(x.exam + '|' + x.lesson)); if (i < 0) i = 0;
+    const k = cands.splice(i, 1)[0]; if (!k) break;
+    let m = Math.min(w, size, k.max ? Math.max(10, up5(k.max)) : 1e9); if (w - m < 10 || work.length >= 4) m = w;
+    if (brk > 0 && work.length && since >= 40){ out.push({kind:'break', min:10}); brk--; since = 0; }
+    const b = Object.assign({}, k, {kind:'work', min:m}); delete b.max; out.push(b); work.push(b); used.add(k.exam + '|' + k.lesson); w -= m; since += m;
+  }
+  const last = work[work.length - 1]; last.min += w + brk * 10;
+  if (add){ if (work.some(b => b.tur === 'soru')) out.push({kind:'add', min:add, why:'Yarın tekrar sorulsun'}); else last.min += add; }
+  return out;
+}
+
+/* ---------- kendini onaran plan ----------
+   görev: {id, day, exam, lesson, topic, tur, min, recs:{kayıtId: dk}, ok, from, upd, del} */
+const taskGot = t => Object.values(t.recs || {}).reduce((a, b) => a + b, 0);
+const taskDone = t => t.ok === true || (t.ok !== false && taskGot(t) >= t.min * .8);
+const taskLeft = t => taskDone(t) ? 0 : Math.max(5, t.min - taskGot(t));
+const dayLoad = (tasks, day) => tasks.filter(t => !t.del && t.day === day).reduce((a, t) => a + (taskDone(t) ? t.min : taskLeft(t)), 0);
+// geçmişte kalan bitmemiş işleri sırayla ilk uygun güne taşır; günlük sınırı aşmaz, 2 haftada yer yoksa en boş güne koyar
+function healPlan(tasks, today, cap, off = [], now = Date.now()){
+  const late = tasks.filter(t => !t.del && t.day < today && !taskDone(t)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.id < b.id ? -1 : 1);
+  const days = Array.from({length:14}, (_, i) => addDays(today, i)), open = days.filter(d => !off.includes(dowMon(dayStart(d))));
+  const pool = open.length ? open : days, load = {}; pool.forEach(d => { load[d] = dayLoad(tasks, d); });
+  for (const t of late){
+    const m = taskLeft(t), d = pool.find(x => load[x] + m <= cap) || pool.reduce((a, x) => load[x] < load[a] ? x : a, pool[0]);
+    if (!t.from) t.from = t.day; t.day = d; t.upd = now; load[d] += m;
+  }
+  return late;
+}
+// günleri sınıra kadar doldurur. lessons: [{exam, lesson, weight, queue:[{topic, tur}]}]
+function fillPlan(tasks, days, cap, lessons, block = 60){
+  const out = [], given = lessons.map(() => 0), q = lessons.map(l => (l.queue || []).slice());
+  if (!lessons.length) return out;
+  tasks.filter(t => !t.del && days.includes(t.day)).forEach(t => { const i = lessons.findIndex(l => l.exam === t.exam && l.lesson === t.lesson); if (i < 0) return; given[i] += t.min; q[i] = q[i].filter(x => !x.topic || x.topic !== t.topic); });
+  for (const day of days){
+    let load = dayLoad(tasks, day), n = tasks.filter(t => !t.del && t.day === day).length;
+    const today = new Set(tasks.filter(t => !t.del && t.day === day).map(t => t.exam + '|' + t.lesson));
+    while (n < 6 && cap - load >= 30){
+      const free = lessons.map((_, i) => i).filter(i => !today.has(lessons[i].exam + '|' + lessons[i].lesson)); if (!free.length) break;
+      const i = free.reduce((a, b) => given[b] / lessons[b].weight < given[a] / lessons[a].weight ? b : a), l = lessons[i], x = q[i].shift() || {topic:'', tur:'soru'};
+      const m = Math.min(block, Math.floor((cap - load) / 5) * 5);
+      out.push({day, exam:l.exam, lesson:l.lesson, topic:x.topic, tur:x.tur, min:m});
+      today.add(l.exam + '|' + l.lesson); given[i] += m; load += m; n++;
+    }
+  }
+  return out;
+}
+
+/* ---------- PDF ----------
+   Her sayfası bir JPEG olan A4 dosya. pages: [{bytes, w, h}] */
+function jpegsToPdf(pages){
+  const parts = [], off = []; let len = 0;
+  const put = x => { const b = typeof x === 'string' ? Uint8Array.from(x, c => c.charCodeAt(0) & 255) : x; parts.push(b); len += b.length; };
+  const obj = (n, f) => { off[n] = len; put(n + ' 0 obj\n'); f(); put('\nendobj\n'); };
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, () => put('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2, () => put('<</Type/Pages/Count ' + pages.length + '/Kids[' + pages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + ']>>'));
+  pages.forEach((p, i) => {
+    const n = 3 + i * 3, c = 'q 595 0 0 842 0 0 cm /I Do Q';
+    obj(n, () => put('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ' + (n + 1) + ' 0 R>>>>/Contents ' + (n + 2) + ' 0 R>>'));
+    obj(n + 1, () => { put('<</Type/XObject/Subtype/Image/Width ' + p.w + '/Height ' + p.h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + p.bytes.length + '>>\nstream\n'); put(p.bytes); put('\nendstream'); });
+    obj(n + 2, () => put('<</Length ' + c.length + '>>\nstream\n' + c + '\nendstream'));
+  });
+  const x = len, N = off.length;
+  put('xref\n0 ' + N + '\n0000000000 65535 f \n' + off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<</Size ' + N + '/Root 1 0 R>>\nstartxref\n' + x + '\n%%EOF');
+  const out = new Uint8Array(len); let i = 0; for (const b of parts){ out.set(b, i); i += b.length; }
+  return out;
+}
+
+if (typeof module === 'object' && module.exports) module.exports = {MIN, DAY, IST, dayNo, dk, dayStart, sod, sow, som, nextMonth, addDays, dowMon, hourOf, longDate, shortDate, fmtMin, fmtClock, recType, isStudy, weightedVerim, periodRange, prevRange, summarize, pctChange, REVIEW_IV, reviewStep, streakInfo, sleepVerim, sleepVerimText, warnings, QUOTES, pickQuote, goalInfo, goalLine, goalAdvice, phoneNorm, waLink, buildDaily, buildPeriod, fitReport, mergeById, lostNets, buildPack, taskGot, taskDone, taskLeft, dayLoad, healPlan, fillPlan, jpegsToPdf};
 
 /* =========================================================
    ÇEKİRDEK: yardımcılar, depolama, ayarlar, veri modeli
    ========================================================= */
-const VER = '5.0.0';
+const VER = '5.2.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -530,21 +641,22 @@ const DEF_SETTINGS = {
   field:'SAY', track:'yks', myLessons:{}, examDate:'2027-06-19', goalTYT:'', goalAYT:'', goalLGS:'',
   sound:true, vibrate:true, pomoWork:25, pomoShort:5, pomoLong:15, pomoRounds:4, themeMode:'auto', ambVol:35,
   coachName:'', coachPhone:'', weeklyGoalH:70, monthlyGoalH:null, verimDrop:5, timeDrop:10, streakMin:30, sleepLimitH:7,
-  lastExam:null, lastLesson:null, lastType:'konu', timerMode:'free', timedMin:45
+  lastExam:null, lastLesson:null, lastType:'konu', timerMode:'free', timedMin:45, planDayH:null, planOff:[]
 };
 const DEF_PROFILE = {name:'', createdAt:0};
-const DEF_META = {topics:{}, customTopics:{}, wrongs:[], sleep:{}, exams:[], quoteLast:-1, reportNotes:{}};
+const DEF_META = {topics:{}, customTopics:{}, wrongs:[], sleep:{}, exams:[], quoteLast:-1, reportNotes:{}, books:[], plan:[], gone:{}};
 
 const Data = {
   getProfile(){ return Object.assign({}, DEF_PROFILE, Store.get('profile', {})); },
   getSettings(){ return Object.assign({}, DEF_SETTINGS, Store.get('settings', {})); },
   // eski sürümlerden kalan alanlar silinmez, sadece eksikler eklenir
-  getMeta(){ const m = Store.get('meta', {}) || {}; for (const k in DEF_META){ if (m[k] == null || typeof m[k] !== typeof DEF_META[k]) m[k] = JSON.parse(JSON.stringify(DEF_META[k])); } if (!Array.isArray(m.wrongs)) m.wrongs = []; if (!Array.isArray(m.exams)) m.exams = []; return m; },
+  getMeta(){ const m = Store.get('meta', {}) || {}; for (const k in DEF_META){ if (m[k] == null || typeof m[k] !== typeof DEF_META[k]) m[k] = JSON.parse(JSON.stringify(DEF_META[k])); } if (!Array.isArray(m.wrongs)) m.wrongs = []; ['exams', 'books', 'plan'].forEach(k => { if (!Array.isArray(m[k])) m[k] = []; }); return m; },
   listRecords(){ const l = Store.get('records', []); return Array.isArray(l) ? l : []; },
   exportAll(){ return {app:'YKS Arena', version:VER, exportedAt:new Date().toISOString(), profile:this.getProfile(), settings:this.getSettings(), meta:this.getMeta(), records:this.listRecords()}; },
   importAll(o){
     if (!o || typeof o !== 'object' || !Array.isArray(o.records)) throw new Error('Bu dosya bir yedek değil: içinde kayıt listesi yok.');
     const recs = o.records.filter(r => r && typeof r.ts === 'number' && r.id);
+    const now = Date.now(); recs.forEach(r => { r.upd = now; });
     Store.save('records', recs);
     if (o.profile) Store.save('profile', o.profile);
     if (o.settings) Store.save('settings', o.settings);
@@ -582,15 +694,15 @@ const TYPES = [['konu', 'Konu çalışması'], ['soru', 'Soru çözümü'], ['vi
 const typeName = t => (TYPES.find(x => x[0] === t) || [0, ''])[1];
 function addRecord(o){
   const now = Date.now();
-  const r = Object.assign({id:uid(), ts:now, startTs:now - (o.sureDk || 0) * MIN, kaynak:'manual', konu:'', verim:null}, o);
+  const r = Object.assign({id:uid(), ts:now, startTs:now - (o.sureDk || 0) * MIN, kaynak:'manual', konu:'', verim:null, upd:now}, o);
   r.mod = r.mod || (r.kaynak === 'timer' ? 'odak' : 'kayit');
   if (r.dogru != null || r.yanlis != null){ r.dogru = int(r.dogru); r.yanlis = int(r.yanlis); r.bos = int(r.bos); r.soru = r.dogru + r.yanlis + r.bos; r.net = netOf(r.sinav, r.dogru, r.yanlis); }
-  R.push(r); R.sort((a, b) => a.ts - b.ts); saveR();
-  S.lastExam = r.sinav; S.lastLesson = r.ders; if (r.tur) S.lastType = r.tur; saveS();
+  R.push(r); R.sort((a, b) => a.ts - b.ts); saveR(); creditPlan(r);
+  if (r.ders !== 'Tekrar'){ S.lastExam = r.sinav; S.lastLesson = r.ders; if (r.tur) S.lastType = r.tur; saveS(); }
   if (typeof Social !== 'undefined') Social.publishSoon();
   return r;
 }
-function deleteRecord(id){ const i = R.findIndex(r => r.id === id); if (i < 0) return; R.splice(i, 1); saveR(); }
+function deleteRecord(id){ const i = R.findIndex(r => r.id === id); if (i < 0) return; R.splice(i, 1); saveR(); M.gone[id] = Date.now(); M.plan.forEach(t => { if (t.recs && t.recs[id] != null){ delete t.recs[id]; t.upd = Date.now(); } }); saveM(); if (typeof Social !== 'undefined') Social.publishSoon(); }
 
 /* ---------- uyku ---------- */
 const sleepOf = k => (typeof M.sleep[k] === 'number' ? M.sleep[k] : null);
@@ -783,9 +895,11 @@ const Cloud = {
   },
   merge(remote, firstTime){
     if (!remote || !Array.isArray(remote.records)) return 0;
-    const local = Data.listRecords(), ids = new Set(local.map(r => r.id)); const add = remote.records.filter(r => r && r.id && !ids.has(r.id));
-    if (add.length) Store.save('records', local.concat(add).sort((a, b) => a.ts - b.ts));
-    const lm = Data.getMeta(), rm = remote.meta;
+    const local = Data.listRecords(), ids = new Set(local.map(r => r.id));
+    const lm = Data.getMeta(), rm = remote.meta, gone = Object.assign({}, lm.gone);
+    Object.entries((rm && rm.gone) || {}).forEach(([k, v]) => { gone[k] = Math.max(gone[k] || 0, v); }); // silinen kayıt öbür cihazdan geri gelmesin
+    const recs = mergeById(local, remote.records, gone).sort((a, b) => a.ts - b.ts), add = recs.filter(r => !ids.has(r.id));
+    Store.save('records', recs);
     if (rm){
       const base = firstTime && !local.length ? Object.assign({}, rm) : lm;
       ['topics', 'customTopics', 'sleep', 'reportNotes'].forEach(k => { base[k] = Object.assign({}, rm[k] || {}, lm[k] || {}); });
@@ -794,6 +908,7 @@ const Cloud = {
       base.wrongs = Object.values(wm);
       const em = {}; [...(rm.exams || []), ...(lm.exams || [])].forEach(x => { if (x && x.id) em[x.id] = x; });
       base.exams = Object.values(em).sort((a, b) => a.at - b.at);
+      base.books = mergeById(lm.books, rm.books); base.plan = mergeById(lm.plan, rm.plan); base.gone = gone;
       Store.save('meta', base);
     }
     const lp = Data.getProfile();
@@ -1026,13 +1141,14 @@ function pomoAdvance(now){
 }
 function skipBreak(){ if (SES && SES.pomo && SES.pomo.phase !== 'work') pomoAdvance(Date.now()); }
 async function cancelSession(){
-  if (!(await ask('Bu oturum kaydedilmeyecek.', 'Kaydetmeden çık', true))) return;
+  if (!(await ask(SES && SES.pk ? 'Bu bölüm kaydedilmeyecek. Biten bölümler kayıtlı kalır.' : 'Bu oturum kaydedilmeyecek.', 'Kaydetmeden çık', true))) return;
   endCleanup(); render();
 }
 function endCleanup(){ SES = null; Store.remove('session'); stopAmbient(); keepAwake(false); hideTimer(); Social.live(true); if (TL.on) TL.stop(); }
 // oturumu bitir ve verim sor
 function finishSession(auto){
   if (!SES) return;
+  if (SES.pk){ packSave(); packEnd(auto); return; }
   const s = SES, now = Date.now(), ms = workMs(s, now), min = Math.round(ms / MIN);
   const tlWas = TL.on;
   endCleanup();
@@ -1063,25 +1179,27 @@ function showTimer(){ $('#timer').classList.add('on'); renderTimer(); }
 function hideTimer(){ const t = $('#timer'); t.classList.remove('on'); t.innerHTML = ''; }
 function renderTimer(){
   const s = SES, el = $('#timer'); if (!s || !el.classList.contains('on')) return;
-  const brk = s.mode === 'pomo' && s.pomo.phase !== 'work';
+  const brk = s.mode === 'pomo' && s.pomo.phase !== 'work', pb = packBlock(), rest = pb && pb.kind !== 'work', more = pb && s.pk.i < s.pk.blocks.length - 1;
   el.innerHTML = '<div class="in">' +
-    '<div class="top" style="margin:0"><div><h1 style="font-size:var(--t4)">' + esc(lname(s.exam, s.lesson)) + '</h1><p class="sub">' + typeName(s.tur) + (s.topic ? ' · ' + esc(s.topic) : '') + '</p></div></div>' +
+    '<div class="top" style="margin:0"><div><h1 style="font-size:var(--t4)">' + esc(lname(s.exam, s.lesson)) + '</h1><p class="sub">' + (rest ? esc(packTitle(pb)) : typeName(s.tur) + (s.topic ? ' · ' + esc(s.topic) : '')) + '</p></div></div>' +
     '<div id="clk" class="clock' + (s.pausedAt ? ' paused' : '') + '">00:00</div><div id="ph" class="phase"></div>' +
     (s.mode !== 'free' ? '<div class="bar thin" style="margin:16px 0 0"><i id="tbar" style="width:0%"></i></div>' : '') +
     '<div class="btns" style="margin-top:32px">' +
       (brk ? '<button class="btn lg ln" data-act="skipBreak">' + ic('skip') + ' Molayı atla</button>' : '<button class="btn lg ln" data-act="pause">' + ic(s.pausedAt ? 'play' : 'pause') + (s.pausedAt ? ' Devam et' : ' Duraklat') + '</button>') +
-      '<button class="btn lg pr" data-act="finish">' + ic('stop') + ' Bitir</button></div>' +
+      (more ? '<button class="btn lg pr" data-act="pkNext">' + ic('skip') + ' Sonraki</button></div>' : '<button class="btn lg pr" data-act="finish">' + ic('stop') + ' Bitir</button></div>') +
+    (pb ? packExtra() : '') +
     '<div class="sec" style="margin-top:40px"><h2>Ortam sesi</h2>' + seg('amb', AMB, ambKind) +
       (ambKind !== 'off' ? '<div class="range" style="margin-top:12px"><span class="mu xs">' + ic('volume', 's') + '</span><input type="range" min="5" max="100" value="' + ambVol() + '" data-inp="amb" aria-label="Ses seviyesi"></div>' : '') + '</div>' +
     '<div class="sec"><h2>Zaman atlamalı video</h2><div id="tlSlot"></div></div>' +
-    '<div style="flex:1"></div><button class="btn gh w" style="margin-top:24px" data-act="cancelSes">Kaydetmeden çık</button></div>';
-  TL.mount(); updateClock();
+    '<div style="flex:1"></div>' + (more ? '<button class="btn gh w" style="margin-top:24px" data-act="finish">Paketi burada bitir</button>' : '') + '<button class="btn gh w" style="margin-top:24px" data-act="cancelSes">Kaydetmeden çık</button></div>';
+  TL.mount(); updateClock(); if (pb) hydrateImgs(el);
 }
 function updateClock(){
   const s = SES; if (!s) return; const now = Date.now(), c = $('#clk'), ph = $('#ph'), bar = $('#tbar'); if (!c) return;
   let txt, sub, frac = 0;
   if (s.mode === 'pomo'){ const len = phaseLen(s), el = phaseElapsed(s, now); txt = fmtClock(Math.max(0, len - el)); frac = el / len; sub = PH[s.pomo.phase] + ' · ' + s.pomo.round + '/' + s.pomo.rounds + ' · toplam ' + fmtMin(workMs(s, now) / MIN); }
   else if (s.mode === 'timed'){ const w = workMs(s, now), T = s.targetMin * MIN; txt = fmtClock(Math.max(0, T - w)); frac = w / T; sub = s.targetMin + ' dakikalık çalışma'; }
+  else if (s.mode === 'pack'){ const w = workMs(s, now), T = s.targetMin * MIN; txt = fmtClock(Math.max(0, T - w)); frac = w / T; sub = 'Bölüm ' + (s.pk.i + 1) + '/' + s.pk.blocks.length + (w >= T ? ' · süre doldu, bitirince geç' : ''); }
   else { txt = fmtClock(workMs(s, now)); sub = 'Serbest çalışma'; }
   if (s.pausedAt) sub = 'Duraklatıldı · ' + sub;
   c.textContent = txt; ph.textContent = sub; if (bar) bar.style.width = clamp(frac * 100, 0, 100).toFixed(1) + '%';
@@ -1091,6 +1209,11 @@ function tick(){
   const s = SES; if (!s) return; if (s.pausedAt){ updateClock(); return; }
   const now = Date.now();
   if (s.mode === 'timed' && workMs(s, now) >= s.targetMin * MIN){ finishSession(true); return; }
+  if (s.mode === 'pack' && workMs(s, now) >= s.targetMin * MIN){
+    // tekrar ve soru ekleme yarıda kesilmez, sadece haber verilir
+    if (['work', 'break'].includes(packBlock().kind)){ packNext(); return; }
+    if (!s.pk.rang){ s.pk.rang = 1; Store.save('session', s); chime(); vib(120); }
+  }
   if (s.mode === 'pomo' && phaseElapsed(s, now) >= phaseLen(s)){ pomoAdvance(now); return; }
   updateClock();
 }
@@ -1124,7 +1247,7 @@ const TL = {
   loop(){ this.timer = setTimeout(() => { this.grab(); if (this.on) this.loop(); }, this.iv); },
   grab(){
     const s = SES, v = this.video; if (!s || !v || !v.videoWidth || document.hidden) return;
-    if (s.pausedAt || (s.mode === 'pomo' && s.pomo.phase !== 'work')) return;
+    if (s.pausedAt || (s.mode === 'pomo' && s.pomo.phase !== 'work') || (s.pk && packBlock().kind === 'break')) return;
     const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth), c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(v, 0, 0, w, h);
     c.toBlob(b => { if (!b) return; this.frames.push({b, t:Date.now()}); if (this.frames.length >= 900){ this.frames = this.frames.filter((_, i) => i % 2 === 0); this.iv *= 2; } const n = $('#tlN'); if (n) n.textContent = this.frames.length; }, 'image/jpeg', 0.72);
@@ -1324,6 +1447,7 @@ function vExamSetup(all){
     '<div class="fld"><label>Soru sayısı <span>(' + pool.length + ' soru uygun)</span></label>' + seg('xN', [[10, '10'], [20, '20'], [40, '40']], n) + '</div>' +
     '<div class="fld"><label>Süre sınırı</label>' + seg('xT', [[0, 'Yok'], [20, '20 dk'], [40, '40 dk'], [60, '60 dk']], int(ui.xT || 0)) + '</div>' +
     '<button class="btn pr lg w" style="margin-top:24px" data-act="xStart"' + (pool.length ? '' : ' disabled') + '>' + ic('play') + ' Denemeyi başlat' + (pool.length && pool.length < n ? ' (' + pool.length + ' soru)' : '') + '</button>' +
+    '<button class="btn ln w" style="margin-top:8px" data-act="pdfMake"' + (pool.length ? '' : ' disabled') + '>' + ic('download') + ' PDF kitapçık yap</button><p class="mu xs" style="margin-top:8px">Aynı seçimle çözüm boşluklu, yazdırılabilir bir test hazırlanır. Cevap anahtarı son sayfada.</p>' +
     (past.length ? '<div class="sec"><h2>Son denemeler</h2><div class="rows">' + past.map(x => '<div class="row"><span class="t"><b>' + x.d + ' doğru, ' + x.y + ' yanlış, ' + x.b + ' boş</b><span>' + longDate(x.at) + ' · ' + x.n + ' soru</span></span><span class="v">%' + Math.round(x.d / Math.max(1, x.n) * 100) + '</span></div>').join('') + '</div></div>' : '');
 }
 function examPool(all){ const sel = ui.xScope === 'one' ? [ui.xOne] : (ui.xSel || []); return all.filter(w => sel.includes(w.exam + '|' + w.lesson)); }
@@ -1498,10 +1622,12 @@ function vHome(){
   const w = periodRange('week', now), ws = summarize(R, w.a, w.b), gi = goalInfo(ws.min, weeklyGoalH(), w.a, w.b, now);
   const de = daysToExam(), live = Social.started ? Social.liveFriends().length : 0;
   let h = '<div class="top"><div><h1>' + (P.name ? 'Merhaba ' + esc(P.name.split(' ')[0]) : 'Bugün') + '</h1><p class="sub">' + longDate(now) + (de != null && de >= 0 ? ' · ' + TRACKS[track()].cd + ' ' + de + ' gün' : '') + '</p></div><button class="ava" data-go="me" aria-label="Profil">' + esc(initials(P.name)) + '</button></div>';
-  if (SES) h += '<button class="row tap" data-act="openTimer" style="border:0;background:var(--ac-soft);border-radius:var(--r2);padding:12px 16px;margin-bottom:16px">' + ic('timer') + '<span class="t"><b>Devam eden oturum</b><span>' + esc(lname(SES.exam, SES.lesson)) + '</span></span>' + ic('right', 's') + '</button>';
+  if (SES) h += sesRow();
   h += '<div class="hero"><div class="lbl">Bugün çalıştın</div>' + hm(tm) +
     '<div class="meta"><span>Verim <b>' + (v != null ? '%' + v : '–') + '</b></span><button class="link" style="padding:0" data-act="editSleep">' + (sl != null ? '<span class="tx2" style="font-weight:400">Uyku</span> <b style="color:var(--tx)">' + fmtMin(sl) + '</b>' : 'Uykunu gir') + '</button></div></div>' +
-    '<div class="btns"><button class="btn pr lg" data-act="goTimer">' + ic('timer') + ' Zamanlayıcı</button><button class="btn ln lg" data-act="goLog">' + ic('plus') + ' Kayıt ekle</button></div>';
+    '<button class="btn pr lg w" data-go="pack">' + ic('play') + ' Ne çalışayım?</button><div class="btns" style="margin-top:8px"><button class="btn ln" data-act="goTimer">' + ic('timer') + ' Zamanlayıcı</button><button class="btn ln" data-act="goLog">' + ic('plus') + ' Kayıt ekle</button></div>';
+  const pl = planOf(tk), pd = pl.filter(taskDone).length;
+  h += '<div class="sec"><h2>Bugünün planı' + (pl.length ? '<span class="mu">' + pd + '/' + pl.length + ' bitti</span>' : '') + '</h2>' + healNote() + (pl.length ? '<div class="rows">' + pl.map(taskRow).join('') + '</div>' : '<p class="mu sm">Bugüne iş konmadı.</p>') + '<button class="link" data-go="plan">Haftalık planı aç</button></div>';
   h += '<div class="sec"><h2>Bu hafta<span class="mu">' + weeklyGoalH() + ' saat hedef</span></h2><div style="display:flex;align-items:baseline;gap:8px">' + hm(ws.min, 'mid') + '<span class="mu sm">%' + gi.pct + '</span></div><div class="bar" style="margin:12px 0 8px"><i style="width:' + gi.pct + '%"></i></div>' +
     '<p class="sm tx2" style="margin:0">' + (gi.reached ? 'Haftalık hedefini tamamladın.' : 'Hedefe ' + fmtMin(gi.left) + ' kaldı' + (gi.daysLeft && gi.perDay <= 14 * 60 ? ', günde yaklaşık ' + fmtMin(gi.perDay) + '.' : '.')) + '</p></div>';
   h += '<div class="sec" style="padding-top:0;border-top:0;margin-top:24px"><div class="rows">' +
@@ -1521,8 +1647,8 @@ function recSheet(id){
   const r = R.find(x => x.id === id); if (!r) return;
   ui.reV = verimOf(r);
   sheet({title:r.mod === 'deneme' ? r.sinav + ' denemesi' : recName(r), body:'<p>' + longDate(r.ts) + ' · ' + typeName(recType(r)) + ' · ' + fmtMin(r.sureDk) + (r.kaynak === 'timer' ? ' · zamanlayıcı' : '') + '</p>' +
-    (r.mod !== 'deneme' ? '<div class="fld"><label>Verim</label>' + scale10('reV', ui.reV) + '</div>' : ''),
-    buttons:[{l:ic('trash') + ' Sil', c:'dg', f:async () => { if (await ask('Bu kayıt silinecek.', 'Sil', true)){ deleteRecord(id); toast('Silindi'); render(); } }}].concat(r.mod !== 'deneme' ? [{l:'Kaydet', c:'pr', f:() => { r.verim = ui.reV || null; saveR(); render(); }}] : [])});
+    (r.mod !== 'deneme' ? '<div class="fld"><label>Verim</label>' + scale10('reV', ui.reV) + '</div>' : '<button class="btn ln w" data-act="tagOpen" data-id="' + r.id + '">Yanlış konularını işaretle</button>'),
+    buttons:[{l:ic('trash') + ' Sil', c:'dg', f:async () => { if (await ask('Bu kayıt silinecek.', 'Sil', true)){ deleteRecord(id); toast('Silindi'); render(); } }}].concat(r.mod !== 'deneme' ? [{l:'Kaydet', c:'pr', f:() => { r.verim = ui.reV || null; r.upd = Date.now(); saveR(); render(); }}] : [])});
 }
 function daysToExam(){ if (!S.examDate) return null; const t = dayStart(S.examDate); if (isNaN(t)) return null; return Math.round((t - sod(Date.now())) / DAY); }
 
@@ -1577,7 +1703,7 @@ function vNet(){
     '<div class="rows">' + ls.map(l => { const v = inp[l.id] || {}; return '<div class="row"><span class="t"><b>' + esc(l.name) + '</b><span>' + l.max + ' soru</span></span><input class="inp num" style="width:68px;text-align:center" inputmode="numeric" placeholder="D" aria-label="' + esc(l.name) + ' doğru" data-inp="den" data-l="' + l.id + '" data-f="d" value="' + (v.d ?? '') + '"><input class="inp num" style="width:68px;text-align:center" inputmode="numeric" placeholder="Y" aria-label="' + esc(l.name) + ' yanlış" data-inp="den" data-l="' + l.id + '" data-f="y" value="' + (v.y ?? '') + '"><span class="v" id="dn-' + l.id + '" style="width:44px">' + netOf(e, int(v.d), int(v.y)) + '</span></div>'; }).join('') + '</div>' +
     '<div class="fld"><label for="dMin">Süre (dk)</label><input class="inp num" id="dMin" inputmode="numeric" value="' + (e === 'TYT' ? 165 : e === 'LGS' ? 155 : 180) + '"></div>' +
     '<div class="hero" style="margin-top:24px"><div class="lbl">Toplam net</div><span class="big" id="dTot">' + denemeTotal() + '</span></div>' +
-    '<button class="btn pr lg w" data-act="saveNet">Denemeyi kaydet</button>' +
+    '<button class="btn pr lg w" data-act="saveNet">Denemeyi kaydet</button>' + (past.length ? '<div class="rows" style="margin-top:16px">' + navRow('nets', 'target', 'Net nerede kaçıyor?', 'Netlerin, kaçan konular, hedefe kalan') + '</div>' : '') +
     (past.length ? '<div class="sec"><h2>Son denemeler</h2><div class="rows">' + past.map(r => '<button class="row" data-act="recOpen" data-id="' + r.id + '"><span class="t"><b>' + r.sinav + ' denemesi</b><span>' + longDate(r.ts) + '</span></span><span class="v">' + r.net + ' net</span></button>').join('') + '</div></div>' : '');
 }
 function denemeTotal(){ const e = ui.dExam, inp = (ui.dIn || {})[e] || {}; return r2(lessonsFor(e).reduce((a, l) => { const v = inp[l.id] || {}; return a + netOf(e, int(v.d), int(v.y)); }, 0)); }
@@ -1588,7 +1714,8 @@ function saveNet(){
   const min = int($('#dMin').value) || 0; if (min <= 0 || min > 400){ toast('Süreyi dakika olarak gir', 'bad'); return; }
   const now = Date.now();
   addRecord({mod:'deneme', kaynak:'manual', tur:'soru', sinav:e, ders:'Deneme', sureDk:min, ts:now, startTs:now - min * MIN, soru:det.reduce((a, x) => a + x.soru, 0), dogru:det.reduce((a, x) => a + x.dogru, 0), yanlis:det.reduce((a, x) => a + x.yanlis, 0), bos:det.reduce((a, x) => a + x.bos, 0), net:r2(det.reduce((a, x) => a + x.net, 0)), detay:det});
-  ui.dIn[e] = {}; toast(e + ' denemesi kaydedildi'); render();
+  ui.dIn[e] = {}; toast(e + ' denemesi kaydedildi');
+  if (det.some(x => x.yanlis + x.bos)){ ui.tagId = R.filter(r => r.ts === now && r.mod === 'deneme')[0].id; ui.tagK = 'y'; go('tag'); } else go('nets');
 }
 
 /* ---------- RAPOR ---------- */
@@ -1625,6 +1752,7 @@ function vReport(){
     const t = cur.byType, tot = cur.min || 1;
     h += '<div class="sec"><h2>Çalışma türü</h2><div class="stack"><i style="width:' + (t.soru / tot * 100) + '%"></i><i style="width:' + (t.konu / tot * 100) + '%"></i><i style="width:' + (t.video / tot * 100) + '%"></i></div><div class="legend"><span>Soru ' + fmtMin(t.soru) + '</span><span>Konu ' + fmtMin(t.konu) + '</span><span>Video ' + fmtMin(t.video) + '</span></div></div>';
   }
+  if (hasNets()) h += '<div class="sec" style="padding-top:0"><div class="rows">' + navRow('nets', 'target', 'Net nerede kaçıyor?', 'Denemelerine göre kaçan konular') + '</div></div>';
   h += vAnalysis(p.a, p.b);
   if (cur.min || wc) h += '<button class="btn pr lg w" style="margin-top:32px" data-act="sendRep">' + ic('send') + ' Koça ' + {day:'günlük', week:'haftalık', month:'aylık'}[k] + ' rapor gönder</button>';
   else h += '<div class="empty" style="padding-top:16px">Bu dönem için kayıt yok.</div>';
@@ -1662,6 +1790,7 @@ function vMe(){
       navRow('me/timer', 'timer', 'Zamanlayıcı ve sesler', 'Pomodoro ' + S.pomoWork + '/' + S.pomoShort + ' dk') +
       navRow('me/look', S.themeMode === 'dark' ? 'moon' : 'sun', 'Görünüm', {auto:'Telefonla aynı', light:'Açık', dark:'Koyu'}[S.themeMode] || 'Telefonla aynı') +
       navRow('me/friends', 'users', 'Arkadaşlar', Social.started ? Object.keys(Social.friends).length + ' arkadaş' : 'Birlikte çalış') +
+      navRow('me/books', 'book', 'Kitaplarım', books().length ? books().length + ' kitap' : 'Hangi testte kaldığını hatırlar') +
       navRow('me/topics', 'checks', 'Konu takibi', Object.keys(M.topics || {}).length + ' konu bitti') +
       navRow('me/methods', 'bulb', 'Çalışma yöntemleri') +
       navRow('me/account', 'cloud', 'Hesap ve yedek', Cloud.user ? esc(Cloud.user.email || '') : 'Google ile giriş yap') +
@@ -1771,7 +1900,7 @@ const Social = {
   publishSoon(){ if (!this.started) return; clearTimeout(this.pubT); this.pubT = setTimeout(() => this.ref().set(this.stats(), {merge:true}).catch(() => {}), 3000); },
   live(force){
     if (!this.started) return; const s = SES;
-    const l = s ? {t:s.mode, exam:s.exam, lesson:s.lesson, since:s.start, brk:!!s.pausedAt || (s.mode === 'pomo' && s.pomo.phase !== 'work')} : null;
+    const l = s ? {t:s.mode, exam:s.exam, lesson:s.lesson, since:s.start, brk:!!s.pausedAt || (s.mode === 'pomo' && s.pomo.phase !== 'work') || !!(s.pk && packBlock().kind === 'break')} : null;
     const key = JSON.stringify(l && [l.t, l.exam, l.lesson, l.brk]);
     if (!force && key === this.lastLive && (!l || Date.now() - this.lastLivePing < 5 * MIN)) return;
     this.lastLive = key; this.lastLivePing = Date.now();
@@ -1937,19 +2066,305 @@ function wrapCards(s){
 }
 
 /* =========================================================
+   NE ÇALIŞAYIM? — süreye göre hazır paket
+   ========================================================= */
+const lkey = (e, l) => e + '|' + l;
+const denemes = e => R.filter(r => r.mod === 'deneme' && !r.del && r.sinav === e);
+const sesRow = () => '<button class="row tap" data-act="openTimer" style="border:0;background:var(--ac-soft);border-radius:var(--r2);padding:12px 16px;margin-bottom:16px">' + ic('timer') + '<span class="t"><b>Devam eden oturum</b><span>' + esc(lname(SES.exam, SES.lesson)) + '</span></span>' + ic('right', 's') + '</button>';
+const openTopics = (e, l) => topicsOf(e, l).filter(t => !M.topics[lkey(e, l) + '|' + t]);
+const agoDays = ts => dayNo(Date.now()) - dayNo(ts);
+
+// puanı en yüksek zayıf konular: denemede kaçan netler + arşivde öğrenilmemiş yanlışlar
+function weakRank(){
+  const ls = allLessons(), o = {};
+  const at = (e, l, t) => { const k = lkey(e, l) + '|' + t; return o[k] = o[k] || {exam:e, lesson:l, topic:t, net:0, dn:0, q:0, score:0}; };
+  trackExams().forEach(e => { const rs = denemes(e).slice(-5); lostNets(rs, wrongDiv(e)).topics.forEach(x => { const w = at(e, x.ders, x.konu); w.net = x.lost; w.dn = rs.length; w.score += x.lost * 2; }); });
+  learningQ().forEach(q => { if (!q.topic) return; const w = at(q.exam, q.lesson, q.topic); w.q++; w.score += 1 + (q.fails || 0) * .5; });
+  const last = {}; studyRecs().forEach(r => { if (r.konu) last[lkey(r.sinav, r.ders) + '|' + r.konu] = r.ts; });
+  return Object.entries(o).filter(([, w]) => ls.some(l => l.exam === w.exam && l.name === w.lesson)).map(([k, w]) => {
+    const d = last[k] != null ? agoDays(last[k]) : 99; if (d < 1) w.score *= .1; else if (d < 3) w.score *= .4;
+    w.why = w.net >= 1 ? 'Son ' + (w.dn > 1 ? w.dn + ' denemede' : 'denemede') + ' burada ' + String(w.net).replace('.', ',') + ' net kaçtı' : w.q ? 'Arşivde bu konudan ' + w.q + ' yanlışın var' : 'Denemede bu konuda net kaçtı';
+    return w;
+  }).sort((a, b) => b.score - a.score);
+}
+function lessonRank(){
+  const last = {}; studyRecs().forEach(r => { if (r.mod !== 'deneme') last[lkey(r.sinav, r.ders)] = r.ts; });
+  const lost = {}; trackExams().forEach(e => lostNets(denemes(e).slice(-5), wrongDiv(e)).lessons.forEach(x => { lost[lkey(e, x.ders)] = x.avg / x.max; }));
+  return allLessons().map(l => {
+    const k = lkey(l.exam, l.name), d = last[k] != null ? agoDays(last[k]) : null, w = Math.sqrt(l.max || 10) * (1 + (lost[k] || 0));
+    return {exam:l.exam, lesson:l.name, weight:w, score:w * (d == null ? 10 : d < 1 ? .1 : Math.min(d, 14)), why:d == null ? 'Bu derse henüz başlamadın' : d >= 3 ? d + ' gündür bu derse çalışmadın' : 'Sırası gelen ders'};
+  }).sort((a, b) => b.score - a.score);
+}
+// öncelik sırası: bugünkü plan, zayıf konular, ihmal edilen dersler
+function studyCands(){
+  const out = [], seen = new Set();
+  const add = c => { const k = lkey(c.exam, c.lesson) + '|' + (c.topic || ''); if (seen.has(k)) return; seen.add(k); c.key = k; out.push(c); };
+  const weak = weakRank(), ws = t => { const w = weak.find(x => x.exam === t.exam && x.lesson === t.lesson && x.topic === t.topic); return w ? w.score : 0; };
+  planOf(todayKey()).filter(t => !taskDone(t)).sort((a, b) => ws(b) - ws(a)).forEach(t => add({exam:t.exam, lesson:t.lesson, topic:t.topic || '', tur:t.tur || 'soru', max:taskLeft(t), why:'Bugünkü planında var'}));
+  weak.slice(0, 8).forEach(w => add({exam:w.exam, lesson:w.lesson, topic:w.topic, tur:'soru', why:w.why}));
+  lessonRank().forEach(l => { const b = bookFor(l.exam, l.lesson, ''), t = b ? null : openTopics(l.exam, l.lesson)[0]; add({exam:l.exam, lesson:l.lesson, topic:t || '', tur:t ? 'konu' : 'soru', why:l.why}); });
+  return out;
+}
+function makePack(){
+  const skip = ui.pkSkip || [], all = studyCands(); let c = all.filter(x => !skip.includes(x.key)); if (!c.length){ ui.pkSkip = []; c = all; }
+  return buildPack(int(ui.pkMin) || 45, {due:dueQ().length, cands:c});
+}
+const packTitle = b => b.kind === 'rev' ? b.n + ' yanlış sorunu tekrar çöz' : b.kind === 'add' ? 'Yeni yanlışlarını arşive ekle' : b.kind === 'break' ? 'Mola' : lname(b.exam, b.lesson) + (b.topic ? ' · ' + b.topic : '');
+// kitap notu: konu kitabı ya da konusuz çalışma ise sıradaki test bellidir
+function bookHint(b){
+  if (b.kind !== 'work' || b.tur !== 'soru') return '';
+  const k = bookFor(b.exam, b.lesson, b.topic); if (k) return k.name + ', Test ' + (k.done + 1);
+  const g = b.topic && bookFor(b.exam, b.lesson, ''); return g ? g.name + ' kitabından bu konunun testi' : '';
+}
+function vPack(){
+  const back = '<button class="back" data-go="home">' + ic('left', 's') + ' Bugün</button>';
+  if (SES) return back + sesRow();
+  ui.pkMin = int(ui.pkMin) || Store.get('pkMin', 45);
+  const bl = makePack();
+  let h = back + '<div class="top"><div><h1>Ne çalışayım?</h1><p class="sub">Vaktini seç, gerisi hazır</p></div></div>' +
+    chips('pkMin', [[20, '20 dk'], [45, '45 dk'], [60, '1 sa'], [90, '1,5 sa'], [120, '2 sa'], [180, '3 sa']], ui.pkMin);
+  if (!bl.length) return h + '<div class="empty"><b>Önce ders ekle</b>Paket hazırlamak için en az bir ders gerekiyor.</div><button class="btn pr w" data-go="me/exam">Ders ekle</button>';
+  h += '<div class="rows" style="margin-top:24px">' + bl.map(b => { const bk = bookHint(b); return '<div class="row"><span class="mid num" style="font-size:var(--t5);width:48px;flex:none">' + b.min + '</span><span class="t"><b>' + esc(packTitle(b)) + '</b><span>' + (b.kind === 'work' ? typeName(b.tur) + ' · ' : '') + esc(b.why || 'Ekrandan uzaklaş') + '</span>' + (bk ? '<span>' + esc(bk) + '</span>' : '') + '</span>' + (b.kind === 'work' ? '<button class="btn s ln" data-act="pkSwap" data-k="' + esc(b.key) + '" aria-label="' + esc(packTitle(b)) + ' yerine başka öner">Değiştir</button>' : '') + '</div>'; }).join('') + '</div>' +
+    '<button class="btn pr lg w" style="margin-top:24px" data-act="pkStart">' + ic('play') + ' ' + ui.pkMin + ' dakikayı başlat</button>' +
+    '<p class="mu xs" style="margin-top:12px">Süre bitince sıradaki bölüme kendisi geçer ve her bölüm ayrı kaydedilir.</p>';
+  return h;
+}
+function startPack(){
+  if (SES){ showTimer(); return; }
+  const blocks = makePack(); if (!blocks.length) return;
+  Store.save('pkMin', int(ui.pkMin)); ensureAudio();
+  ensureSleep(() => { SES = {v5:1, id:uid(), mode:'pack', pk:{blocks, i:0, ids:[], rd:0}}; ui.pkSkip = []; keepAwake(true); $('#timer').classList.add('on'); packGo(0); });
+}
+const packBlock = () => SES && SES.pk ? SES.pk.blocks[SES.pk.i] : null;
+function packGo(i){
+  const s = SES, b = s.pk.blocks[i]; s.pk.i = i; s.pk.rd = 0; s.pk.rang = 0;
+  Object.assign(s, {start:Date.now(), pausedMs:0, pausedAt:null, targetMin:b.min, tur:b.tur || 'soru', exam:b.exam || '', lesson:b.kind === 'work' ? b.lesson : b.kind === 'break' ? 'Mola' : 'Tekrar', topic:b.topic || ''});
+  keepAwake(true); Store.save('session', s); renderTimer(); $('#timer').scrollTop = 0; Social.live(true);
+}
+function packSave(){
+  const s = SES, b = packBlock(); if (!b || b.kind === 'break') return;
+  const min = Math.min(Math.round(workMs(s) / MIN), b.min + (b.kind === 'work' ? 0 : 10)); if (min < 1) return;
+  const r = addRecord({kaynak:'timer', mod:'paket', tur:s.tur, sinav:s.exam, ders:s.lesson, konu:s.topic, sureDk:min, startTs:s.start});
+  s.pk.ids.push(r.id); Store.save('session', s);
+}
+function packNext(){
+  if (!SES || !SES.pk) return; packSave();
+  const i = SES.pk.i + 1; if (i >= SES.pk.blocks.length){ packEnd(true); return; }
+  packGo(i); chime(); vib([120, 60, 120]); toast('Sırada: ' + packTitle(SES.pk.blocks[i]));
+}
+function packEnd(auto){
+  const ids = SES.pk.ids, tl = TL.on; endCleanup(); if (auto) alarm();
+  if (!ids.length){ toast('Bir dakikadan kısa bölümler kaydedilmez'); if (tl) TL.finish(); render(); return; }
+  Store.save('packEnd', ids); packEndSheet(ids, tl);
+}
+function packEndSheet(ids, tl){
+  const rs = ids.map(id => R.find(r => r.id === id)).filter(Boolean); if (!rs.length){ Store.remove('packEnd'); return; }
+  ui.endV = null;
+  const qs = rs.filter(r => r.ders !== 'Tekrar' && r.tur === 'soru'), n3 = (r, f, l) => '<input class="inp num" id="pe' + f + r.id + '" inputmode="numeric" placeholder="' + l + '" aria-label="' + esc(recName(r)) + ' ' + l.toLocaleLowerCase('tr') + '">';
+  const save = verim => {
+    qs.forEach(r => {
+      const d = $('#peD' + r.id).value, y = $('#peY' + r.id).value, b = $('#peB' + r.id).value;
+      if (d !== '' || y !== '' || b !== ''){ r.dogru = int(d); r.yanlis = int(y); r.bos = int(b); r.soru = r.dogru + r.yanlis + r.bos; r.net = netOf(r.sinav, r.dogru, r.yanlis); }
+      const t = $('#peT' + r.id), k = t && M.books.find(x => x.id === t.dataset.b); if (k && int(t.value)) bookStep(k, int(t.value));
+    });
+    rs.forEach(r => { if (verim) r.verim = verim; r.upd = Date.now(); }); saveR(); Store.remove('packEnd');
+    toast(fmtMin(rs.reduce((a, r) => a + r.sureDk, 0)) + ' kaydedildi'); if (tl) setTimeout(() => TL.finish(), 300);
+    ui.view = 'home'; ui.sub = null; render();
+  };
+  sheet({title:'Paket bitti', dismiss:false, body:'<p>' + rs.map(r => esc(recName(r)) + ' ' + fmtMin(r.sureDk)).join(' · ') + '</p><div class="fld"><label>Bu çalışma ne kadar verimliydi?</label>' + scale10('endV', null) + '</div>' +
+    qs.map(r => { const k = bookFor(r.sinav, r.ders, r.konu); return '<div class="fld"><label>' + esc(recName(r)) + (r.konu ? ' · ' + esc(r.konu) : '') + ' <span>(isteğe bağlı)</span></label><div class="g3">' + n3(r, 'D', 'Doğru') + n3(r, 'Y', 'Yanlış') + n3(r, 'B', 'Boş') + '</div>' + (k ? '<div class="range" style="margin-top:12px"><span class="sm tx2" style="flex:1">' + esc(k.name) + ', Test ' + (k.done + 1) + '. Biten test sayısı</span><input class="inp num" style="flex:none;width:72px;text-align:center" id="peT' + r.id + '" data-b="' + k.id + '" inputmode="numeric" value="0" aria-label="Biten test sayısı"></div>' : '') + '</div>'; }).join(''),
+    buttons:[{l:'Verimi atla', c:'ln', f:() => save(null)}, {l:'Kaydet', c:'pr', f:() => { if (ui.endV == null){ toast('Verimi seç ya da "Verimi atla"ya dokun', 'bad'); return false; } save(Number(ui.endV)); }}]});
+}
+// zamanlayıcı ekranında bölümün kendi içeriği
+function packExtra(){
+  const s = SES, b = packBlock(), nx = s.pk.blocks[s.pk.i + 1]; let h = '';
+  if (b.kind === 'rev'){ const d = dueQ().slice(0, b.n - s.pk.rd); h += '<div class="sec">' + (d.length ? vReview(d) : '<p>Tekrar soruların bitti. Sonraki bölüme geçebilirsin.</p>') + '</div>'; }
+  if (b.kind === 'add') h += '<div class="sec"><p>Az önce yanlış yaptığın soruların fotoğrafını çek. Süre akmaya devam eder.</p><button class="btn ln w" data-act="pkAdd">' + ic('camera') + ' Soru ekle</button></div>';
+  if (b.kind === 'work' && bookHint(b)) h += '<div class="note">' + esc(bookHint(b)) + '</div>';
+  if (nx) h += '<p class="mu sm" style="margin:24px 0 0">Sırada: ' + esc(packTitle(nx)) + ', ' + nx.min + ' dk</p>';
+  return h;
+}
+
+/* =========================================================
+   KİTAPLARIM — hangi testte kalmıştım?
+   {id, exam, lesson, topic, name, total, done, upd, del}
+   ========================================================= */
+const books = () => M.books.filter(b => !b.del);
+function bookFor(e, l, t){ return books().filter(b => b.exam === e && b.lesson === l && norm(b.topic) === norm(t) && !(b.total && b.done >= b.total)).sort((a, b) => (b.upd || 0) - (a.upd || 0))[0] || null; }
+function bookStep(b, n){ const was = b.done; b.done = clamp(b.done + n, 0, b.total || 9999); b.upd = Date.now(); saveM(); if (n > 0 && b.total && b.done === b.total && was < b.total) toast(b.name + ' bitti. Eline sağlık!'); }
+ME_SUB.books = () => {
+  const bs = books().sort((a, b) => (b.upd || 0) - (a.upd || 0)), end = b => b.total && b.done >= b.total;
+  return '<div class="top"><div><h1>Kitaplarım</h1><p class="sub">Hangi testte kaldığını burası hatırlar</p></div></div>' +
+    (bs.length ? '<div class="rows">' + bs.map(b => '<div class="row" style="flex-wrap:wrap"><button class="t" style="text-align:left" data-act="bkEdit" data-id="' + b.id + '"><b>' + esc(b.name) + '</b><span>' + esc(lname(b.exam, b.lesson)) + (b.topic ? ' · ' + esc(b.topic) : '') + '</span><span>' + (end(b) ? 'Bitti' : 'Sıradaki: Test ' + (b.done + 1)) + (b.total ? ' · ' + b.done + '/' + b.total : '') + '</span></button>' +
+      (end(b) ? ic('check') : '<button class="btn s ln" data-act="bkStep" data-id="' + b.id + '">' + ic('check', 's') + ' Test ' + (b.done + 1) + ' bitti</button>') + (b.total ? '<div class="bar thin" style="width:100%"><i style="width:' + b.done / b.total * 100 + '%"></i></div>' : '') + '</div>').join('') + '</div>'
+      : '<div class="empty"><b>Henüz kitap yok</b>Çözdüğün soru bankalarını ekle. "Ne çalışayım?" sana sıradaki testi söylesin.</div>') +
+    '<button class="btn ' + (bs.length ? 'ln' : 'pr') + ' w" style="margin-top:16px" data-act="bkEdit">' + ic('plus') + ' Kitap ekle</button>';
+};
+// alt sayfada ders ve konu seçimi
+const lessonSel = (id, val) => '<select class="inp" id="' + id + '" data-inp="shLesson">' + allLessons().map(l => { const k = lkey(l.exam, l.name); return '<option value="' + esc(k) + '"' + (k === val ? ' selected' : '') + '>' + esc(lname(l.exam, l.name)) + '</option>'; }).join('') + '</select>';
+const shTopic = (key, val, hint) => '<div class="fld"><label for="shTopic">Konu <span>(' + hint + ')</span></label><input class="inp" id="shTopic" list="shTopics" maxlength="60" value="' + esc(val || '') + '">' + topicList(key, 'shTopics') + '</div>';
+function bookSheet(id){
+  const ls = allLessons(); if (!ls.length){ toast('Önce ders ekle', 'bad'); return; }
+  const b = M.books.find(x => x.id === id), key = b ? lkey(b.exam, b.lesson) : ui.bkKey || lkey(ls[0].exam, ls[0].name);
+  sheet({title:b ? 'Kitabı düzenle' : 'Kitap ekle', body:'<div class="fld" style="margin-top:8px"><label for="bkName">Kitabın adı</label><input class="inp" id="bkName" maxlength="50" value="' + esc(b ? b.name : '') + '" placeholder="örn. Fizik soru bankası"></div>' +
+    '<div class="fld"><label for="bkLesson">Ders</label>' + lessonSel('bkLesson', key) + '</div>' + shTopic(key, b && b.topic, 'tek konunun kitabıysa') +
+    '<div class="fld"><div class="g2"><div><label class="lbl" for="bkTotal">Test sayısı <span>(isteğe bağlı)</span></label><input class="inp num" id="bkTotal" inputmode="numeric" value="' + (b && b.total || '') + '"></div><div><label class="lbl" for="bkDone">Biten test</label><input class="inp num" id="bkDone" inputmode="numeric" value="' + (b ? b.done : 0) + '"></div></div></div>',
+    buttons:[b ? {l:ic('trash') + ' Sil', c:'dg', f:async () => { if (await ask(esc(b.name) + ' listeden silinecek. Çalışma kayıtların kalır.', 'Sil', true)){ b.del = true; b.upd = Date.now(); saveM(); render(); } }} : {l:'Vazgeç', c:'ln'}, {l:'Kaydet', c:'pr', f:() => {
+      const name = $('#bkName').value.trim(), total = int($('#bkTotal').value), done = int($('#bkDone').value); if (!name){ toast('Kitabın adını yaz', 'bad'); return false; } if (total && done > total){ toast('Biten test, test sayısını geçemez', 'bad'); return false; }
+      const [exam, lesson] = $('#bkLesson').value.split('|'), o = {name, exam, lesson, topic:$('#shTopic').value.trim(), total, done, upd:Date.now()}; ui.bkKey = lkey(exam, lesson);
+      if (b) Object.assign(b, o); else M.books.push(Object.assign({id:uid()}, o)); saveM(); toast('Kaydedildi'); render(); }}]});
+}
+
+/* =========================================================
+   HAFTALIK PLAN — yapılmayan işi kendisi dağıtır
+   ========================================================= */
+const planOf = k => M.plan.filter(t => !t.del && t.day === k);
+const planCap = () => Number(S.planDayH) > 0 ? Number(S.planDayH) * 60 : clamp(Math.round(weeklyGoalH() / 7), 1, 12) * 60;
+const planOff = () => Array.isArray(S.planOff) ? S.planOff : [];
+const dayName = k => k === todayKey() ? 'Bugün' : k === addDays(todayKey(), 1) ? 'Yarın' : WDAYS[dowMon(dayStart(k))];
+function healNow(){
+  const now = Date.now(), old = addDays(todayKey(), -30), n0 = M.plan.length;
+  const p = M.plan.filter(t => t.day >= old || !(t.del || taskDone(t))); if (p.length !== n0) M.plan = p;
+  const mv = healPlan(M.plan, todayKey(), planCap(), planOff(), now);
+  if (mv.length || p.length !== n0) saveM();
+  if (mv.length) Store.save('healed', {day:todayKey(), n:mv.length});
+}
+// bugün yapılan kaydı aynı dersin planlı işine say
+function creditPlan(r){
+  if (r.mod === 'deneme' || dk(r.ts) !== todayKey()) return;
+  const t = planOf(todayKey()).filter(x => !taskDone(x) && x.exam === r.sinav && x.lesson === r.ders && (!x.topic || !r.konu || norm(x.topic) === norm(r.konu))).sort((a, b) => (norm(b.topic) === norm(r.konu)) - (norm(a.topic) === norm(r.konu)))[0];
+  if (t){ t.recs = Object.assign({}, t.recs, {[r.id]:r.sureDk}); t.upd = Date.now(); saveM(); }
+}
+function taskRow(t){
+  const d = taskDone(t), got = taskGot(t);
+  return '<div class="row"><button data-act="plOk" data-id="' + t.id + '" role="checkbox" aria-checked="' + d + '" aria-label="' + esc(t.lesson) + ' tamamlandı" style="width:32px;height:44px;display:grid;place-items:center start;flex:none">' + (d ? '<span class="good">' + ic('check') + '</span>' : '<span style="width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--ln)"></span>') + '</button>' +
+    '<button class="t" style="text-align:left" data-act="plEdit" data-id="' + t.id + '"><b' + (d ? ' style="font-weight:450;color:var(--mu)"' : '') + '>' + esc(lname(t.exam, t.lesson)) + (t.topic ? ' · ' + esc(t.topic) : '') + '</b><span>' + typeName(t.tur) + (got && !d ? ' · ' + fmtMin(got) + ' yapıldı' : '') + (t.from && !d ? ' · ' + WD3[dowMon(dayStart(t.from))] + ' gününden taşındı' : '') + '</span></button><span class="v">' + fmtMin(t.min) + '</span></div>';
+}
+const healNote = () => { const h = Store.get('healed', null); return h && h.day === todayKey() ? '<div class="note">Yapılmayan ' + h.n + ' iş önündeki günlere dağıtıldı.</div>' : ''; };
+function vPlan(){
+  const today = todayKey(), days = Array.from({length:7}, (_, i) => addDays(today, i)), cap = planCap(), any = M.plan.some(t => !t.del && t.day >= today);
+  let h = '<button class="back" data-go="home">' + ic('left', 's') + ' Bugün</button><div class="top"><div><h1>Haftalık plan</h1><p class="sub">Yapamadığın iş kaybolmaz, sonraki günlere dağılır</p></div></div>' + healNote();
+  if (!any) h += '<div class="empty" style="padding-top:8px"><b>Planın boş</b>Zayıf konularına ve derslerinin ağırlığına göre 7 günü doldurabilirim.</div>';
+  h += '<div class="btns" style="margin-top:0"><button class="btn ' + (any ? 'ln' : 'pr') + '" data-act="plFill">' + ic('calendar') + ' 7 günü doldur</button><button class="btn ln" data-act="plEdit">' + ic('plus') + ' İş ekle</button></div>';
+  if (any) h += days.map(k => { const ts = planOf(k), off = planOff().includes(dowMon(dayStart(k))); return '<div class="sec" style="margin-top:24px"><h2>' + dayName(k) + '<span class="mu">' + (ts.length ? fmtMin(dayLoad(M.plan, k)) : off ? 'boş gün' : '') + '</span></h2>' + (ts.length ? '<div class="rows">' + ts.map(taskRow).join('') + '</div>' : '<p class="mu sm">Bu güne iş konmadı.</p>') + '</div>'; }).join('');
+  return h + '<div class="sec"><h2>Plan ayarı</h2><div class="fld" style="margin-top:0"><label>Günde en fazla</label>' + chips('planDayH', [2, 3, 4, 5, 6, 8, 10].map(x => [x, x + ' sa']), cap / 60) + '</div><div class="fld"><label>Boş günlerin <span>(iş konmaz)</span></label><div class="chips">' + WD3.map((d, i) => '<button class="chip ' + (planOff().includes(i) ? 'on' : '') + '" aria-pressed="' + planOff().includes(i) + '" data-act="plOff" data-v="' + i + '">' + d + '</button>').join('') + '</div></div></div>' +
+    (any ? '<button class="btn gh w" style="margin-top:16px" data-act="plClear">Bitmemiş işleri temizle</button>' : '');
+}
+function planFill(){
+  const today = todayKey(), days = Array.from({length:7}, (_, i) => addDays(today, i)).filter(k => !planOff().includes(dowMon(dayStart(k)))), weak = weakRank();
+  const ls = lessonRank().map(l => { const w = weak.filter(x => x.exam === l.exam && x.lesson === l.lesson).slice(0, 2).map(x => ({topic:x.topic, tur:'soru'})), o = openTopics(l.exam, l.lesson).filter(t => !w.some(x => x.topic === t)).map(t => ({topic:t, tur:'konu'})); return Object.assign(l, {queue:w.concat(o)}); });
+  if (!ls.length){ toast('Önce ders ekle', 'bad'); return; }
+  const add = fillPlan(M.plan, days, planCap(), ls); if (!add.length){ toast('Günler zaten dolu'); return; }
+  add.forEach(t => M.plan.push(Object.assign({id:uid(), recs:{}, upd:Date.now()}, t))); saveM(); toast(add.length + ' iş eklendi'); render();
+}
+function planSheet(id){
+  const ls = allLessons(); if (!ls.length){ toast('Önce ders ekle', 'bad'); return; }
+  const t = M.plan.find(x => x.id === id), key = t ? lkey(t.exam, t.lesson) : lkey(ls[0].exam, ls[0].name), today = todayKey();
+  ui.plDay = t ? t.day : today; ui.plTur = t ? t.tur : 'soru';
+  sheet({title:t ? 'İşi düzenle' : 'İş ekle', body:'<div class="fld" style="margin-top:8px"><label for="plLesson">Ders</label>' + lessonSel('plLesson', key) + '</div>' + shTopic(key, t && t.topic, 'isteğe bağlı') +
+    '<div class="fld"><label>Tür</label>' + chips('plTur', TYPES, ui.plTur) + '</div><div class="fld"><label for="plMin">Süre (dk)</label><input class="inp num" id="plMin" inputmode="numeric" value="' + (t ? t.min : 60) + '"></div>' +
+    '<div class="fld"><label>Gün</label>' + chips('plDay', Array.from({length:7}, (_, i) => addDays(today, i)).map(k => [k, dayName(k)]), ui.plDay) + '</div>' + (t && !taskDone(t) && t.day === today ? '<button class="btn ln w" style="margin-top:24px" data-act="plStart" data-id="' + t.id + '">' + ic('play') + ' Şimdi başlat</button>' : ''),
+    buttons:[t ? {l:ic('trash') + ' Sil', c:'dg', f:() => { t.del = true; t.upd = Date.now(); saveM(); render(); }} : {l:'Vazgeç', c:'ln'}, {l:'Kaydet', c:'pr', f:() => {
+      const min = int($('#plMin').value); if (min < 5 || min > 600){ toast('Süre 5 ile 600 dakika arasında olmalı', 'bad'); return false; }
+      const [exam, lesson] = $('#plLesson').value.split('|'), o = {exam, lesson, topic:$('#shTopic').value.trim(), tur:ui.plTur, min, day:ui.plDay, upd:Date.now()};
+      if (t){ if (o.day !== t.day) t.from = null; Object.assign(t, o); } else M.plan.push(Object.assign({id:uid(), recs:{}}, o)); saveM(); render(); }}]});
+}
+
+/* =========================================================
+   NET NEREDE KAÇIYOR? — deneme analizi
+   ========================================================= */
+const goalNet = e => { const v = parseFloat(String(S['goal' + e] || '').replace(',', '.')); return v > 0 ? v : null; };
+const trNum = v => String(r2(v)).replace('.', ',');
+function netChart(rs, goal){
+  const W = 320, H = 140, pb = 18, v = rs.map(r => r.net || 0), hi = Math.max(...v, goal || 0) * 1.08 + 1, lo = Math.max(0, Math.min(...v, goal || 1e9) * .85 - 2), y = n => H - pb - (H - pb - 14) * (n - lo) / (hi - lo), x = i => v.length > 1 ? 10 + i * (W - 20) / (v.length - 1) : W / 2;
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Deneme netleri: ' + v.join(', ') + '">' + (goal ? '<line x1="0" x2="' + W + '" y1="' + y(goal) + '" y2="' + y(goal) + '" stroke="var(--mu)" stroke-dasharray="4 4"/><text x="0" y="' + (y(goal) - 4) + '">hedef ' + trNum(goal) + '</text>' : '') +
+    '<path class="ln" d="' + v.map((n, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(n).toFixed(1)).join('') + '"/>' + v.map((n, i) => '<circle class="pt" cx="' + x(i).toFixed(1) + '" cy="' + y(n).toFixed(1) + '" r="3"><title>' + shortDate(rs[i].ts) + ': ' + trNum(n) + ' net</title></circle>' + (i === 0 || i === v.length - 1 ? '<text x="' + x(i).toFixed(1) + '" y="' + (y(n) - 8).toFixed(1) + '" text-anchor="' + (v.length < 2 ? 'middle' : i ? 'end' : 'start') + '" style="fill:var(--tx);font-weight:650">' + trNum(n) + '</text><text x="' + x(i).toFixed(1) + '" y="' + (H - 3) + '" text-anchor="' + (v.length < 2 ? 'middle' : i ? 'end' : 'start') + '">' + shortDate(rs[i].ts) + '</text>' : '')).join('') + '</svg>';
+}
+// denemede konusu işaretlenmemiş yanlış + boş sayısı
+const tagTotals = r => (r.detay || []).reduce((a, d) => a + (d.yanlis || 0) + (d.bos || 0), 0);
+const tagDone = r => (r.konular || []).reduce((a, k) => a + (k.y || 0) + (k.b || 0), 0);
+function vNets(){
+  const ex = trackExams(); if (!ex.includes(ui.dExam)) ui.dExam = ex[0]; const e = ui.dExam, all = denemes(e), rs = all.slice(-5), L = lostNets(rs, wrongDiv(e)), g = goalNet(e);
+  let h = '<button class="back" data-go="report">' + ic('left', 's') + ' Rapor</button><div class="top"><div><h1>Net nerede kaçıyor?</h1><p class="sub">Son ' + (rs.length || 5) + ' ' + e + ' denemesine göre</p></div></div>' + (ex.length > 1 ? seg('dExam', ex.map(x => [x, x]), e) : '');
+  if (!rs.length) return h + '<div class="empty"><b>Henüz ' + e + ' denemesi yok</b>Deneme sonucunu girince netlerinin nerede kaçtığını burada görürsün.</div><button class="btn pr w" data-act="goNet">Deneme gir</button>';
+  const last = rs[rs.length - 1], prev = rs[rs.length - 2];
+  h += '<div class="hero" style="margin-top:24px"><div class="lbl">Son deneme</div><span class="big">' + trNum(last.net || 0) + '</span>' + (prev ? deltaHtml(last.net || 0, prev.net || 0, x => trNum(x) + ' net').replace('geçen dönemle', 'önceki denemeyle') : '') + '<div class="meta"><span>' + (g ? (last.net >= g ? 'Hedef netine ulaştın' : 'Hedefe <b>' + trNum(g - last.net) + ' net</b> kaldı') : '<button class="link" style="padding:0" data-go="me/exam">Hedef net gir</button>') + '</span></div></div>' + netChart(all.slice(-10), g);
+  const un = Math.max(0, tagTotals(last) - tagDone(last));
+  if (un) h += '<div class="note">Son denemende ' + un + ' yanlış ve boşun konusu belli değil. İşaretlersen "Ne çalışayım?" doğrudan o konuları önerir.<div class="btns"><button class="btn s pr" data-act="tagOpen" data-id="' + last.id + '">Konuları işaretle</button></div></div>';
+  h += '<div class="sec"><h2>Konular<span class="mu">kaçan net</span></h2>';
+  if (L.topics.length){ const mx = L.topics[0].lost; h += '<p>En çok neti ' + esc(L.topics[0].ders + ', ' + L.topics[0].konu) + ' konusunda kaybettin: ' + trNum(L.topics[0].lost) + ' net.</p>' + L.topics.slice(0, 8).map(t => '<div class="lbar"><span>' + esc(t.ders) + ' · ' + esc(t.konu) + '</span><span class="num">' + trNum(t.lost) + '</span><div class="bar"><i style="width:' + t.lost / mx * 100 + '%;background:var(--bad)"></i></div></div>').join(''); }
+  else h += '<p class="mu">Yanlışlarının konusunu işaretledikçe burası dolar.</p>';
+  h += '</div>';
+  if (L.lessons.length){ const mx = Math.max(...L.lessons.map(x => x.avg)); h += '<div class="sec"><h2>Dersler<span class="mu">deneme başına kaçan net</span></h2>' + L.lessons.slice().sort((a, b) => b.avg - a.avg).map(x => '<div class="lbar"><span>' + esc(x.ders) + '</span><span class="num">' + trNum(x.avg) + ' <span class="mu xs">/ ' + x.max + '</span></span><div class="bar"><i style="width:' + x.avg / mx * 100 + '%"></i></div></div>').join('') + '</div>'; }
+  h += '<div class="sec"><h2>Denemeler</h2><div class="rows">' + all.slice(-10).reverse().map(r => { const u = tagTotals(r) - tagDone(r); return '<button class="row" data-act="tagOpen" data-id="' + r.id + '"><span class="t"><b>' + longDate(r.ts) + '</b><span>' + (u > 0 ? u + ' sorunun konusu işaretlenmedi' : 'Konular işaretli') + '</span></span><span class="v">' + trNum(r.net || 0) + ' net</span>' + ic('right', 's') + '</button>'; }).join('') + '</div></div>';
+  return h + '<button class="btn pr lg w" style="margin-top:24px" data-go="pack">Ne çalışayım?</button>';
+}
+function vTag(){
+  const r = R.find(x => x.id === ui.tagId), back = '<button class="back" data-go="nets">' + ic('left', 's') + ' Net nerede kaçıyor?</button>'; if (!r) return back + '<div class="empty">Deneme bulunamadı.</div>';
+  const kind = ui.tagK = ui.tagK || 'y', kon = r.konular || [];
+  const rows = (r.detay || []).filter(d => (d.yanlis || 0) + (d.bos || 0) > 0).map(d => {
+    const mine = kon.map((k, i) => ({k, i})).filter(x => x.k.ders === d.ders), y = mine.reduce((a, x) => a + (x.k.y || 0), 0), b = mine.reduce((a, x) => a + (x.k.b || 0), 0), full = kind === 'y' ? y >= (d.yanlis || 0) : b >= (d.bos || 0);
+    return '<div class="sec" style="margin-top:24px"><h2>' + esc(d.ders) + '<span class="mu">yanlış ' + y + '/' + (d.yanlis || 0) + ' · boş ' + b + '/' + (d.bos || 0) + '</span></h2>' + (mine.length ? '<div class="rows">' + mine.map(({k, i}) => '<div class="row"><span class="t"><b>' + esc(k.konu) + '</b><span>' + [k.y ? k.y + ' yanlış' : '', k.b ? k.b + ' boş' : ''].filter(Boolean).join(', ') + '</span></span><button class="btn s ln" data-act="tagAdj" data-i="' + i + '" data-v="-1" aria-label="' + esc(k.konu) + ' azalt">−</button><button class="btn s ln" data-act="tagAdj" data-i="' + i + '" data-v="1"' + (full ? ' disabled' : '') + ' aria-label="' + esc(k.konu) + ' artır">+</button></div>').join('') + '</div>' : '') +
+      (full ? '' : '<select class="inp" style="margin-top:8px" data-inp="tag" data-l="' + esc(d.ders) + '" aria-label="' + esc(d.ders) + ' konusu ekle"><option value="">' + (kind === 'y' ? 'Yanlış' : 'Boş') + ' yaptığın konuyu seç…</option>' + topicsOf(r.sinav, d.ders).filter(t => !mine.some(x => x.k.konu === t)).map(t => '<option>' + esc(t) + '</option>').join('') + '</select>') + '</div>';
+  }).join('');
+  return back + '<div class="top"><div><h1>Konuları işaretle</h1><p class="sub">' + r.sinav + ' · ' + longDate(r.ts) + ' · ' + trNum(r.net || 0) + ' net</p></div></div>' + (rows ? seg('tagK', [['y', 'Yanlışlar'], ['b', 'Boşlar']], kind) + rows : '<div class="empty"><b>İşaretlenecek soru yok</b>Bu denemede yanlış ya da boş görünmüyor.</div>') + '<button class="btn pr lg w" style="margin-top:32px" data-go="nets">Bitti</button>';
+}
+// konu ekle / artır / azalt; dersin yanlış ve boş sayısını geçemez
+function tagChange(ders, konu, n){
+  const r = R.find(x => x.id === ui.tagId); if (!r) return; const f = ui.tagK === 'b' ? 'b' : 'y', d = r.detay.find(x => x.ders === ders), kon = r.konular = r.konular || [];
+  if (n > 0 && kon.filter(k => k.ders === ders).reduce((a, k) => a + (k[f] || 0), 0) >= (f === 'y' ? d.yanlis || 0 : d.bos || 0)) return;
+  let k = kon.find(x => x.ders === ders && x.konu === konu); if (!k) kon.push(k = {ders, konu, y:0, b:0});
+  const g = n < 0 && !k[f] ? (f === 'y' ? 'b' : 'y') : f; k[g] = Math.max(0, (k[g] || 0) + n); r.konular = kon.filter(x => x.y || x.b); r.upd = Date.now(); saveR(); render();
+}
+
+/* =========================================================
+   YANLIŞLARDAN PDF KİTAPÇIK
+   ========================================================= */
+async function makeBooklet(){
+  if (ui.pdfBusy) return; const pool = examPool(liveQ()), have = [];
+  for (const q of pool) if (await IDB.get(q.id)) have.push(q);
+  if (!have.length){ toast('Bu seçimdeki soruların fotoğrafı bu telefonda yok', 'bad'); return; }
+  const qs = examPick(have, int(ui.xN || 10)).sort((a, b) => lkey(a.exam, a.lesson).localeCompare(lkey(b.exam, b.lesson), 'tr'));
+  ui.pdfBusy = true; sheet({title:'Kitapçık hazırlanıyor', dismiss:false, body:'<p>Sorular sayfalara yerleştiriliyor.</p><div class="bar"><i id="pdfProg" style="width:0%"></i></div>'});
+  try {
+    const W = 1240, H = 1754, X = [70, 640], CW = 530, TOP = 170, BOT = H - 70, c = document.createElement('canvas'), g = c.getContext('2d'), pages = []; c.width = W; c.height = H;
+    try { await document.fonts.load('600 24px "Bricolage Grotesque"'); } catch (e) {}
+    const F = (w, px) => w + ' ' + px + 'px "Bricolage Grotesque", system-ui, sans-serif';
+    const head = t => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#181A16'; g.font = F(700, 34); g.textAlign = 'left'; g.fillText(t, 70, 95, 760); g.font = F(500, 22); g.fillStyle = '#767A6F'; g.textAlign = 'right'; g.fillText(longDate(Date.now()) + ' · sayfa ' + (pages.length + 1), W - 70, 95); g.textAlign = 'left'; g.fillStyle = '#D9D9D0'; g.fillRect(70, 120, W - 140, 2); };
+    const flush = async () => { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .86)); if (!b) throw new Error('sayfa çizilemedi'); pages.push({bytes:new Uint8Array(await b.arrayBuffer()), w:W, h:H}); };
+    const title = (P.name ? P.name + ' · ' : '') + 'Yanlışlarım'; head(title); g.fillRect(W / 2 - 1, TOP - 20, 2, BOT - TOP + 20);
+    let col = 0, y = TOP;
+    for (let i = 0; i < qs.length; i++){
+      const q = qs[i], im = await createImageBitmap(await IDB.get(q.id)), k = Math.min(CW / im.width, 900 / im.height), w = im.width * k, h = im.height * k, need = 40 + h + 130;
+      if (y > TOP && y + need > BOT){ if (col === 0){ col = 1; y = TOP; } else { await flush(); head(title); g.fillRect(W / 2 - 1, TOP - 20, 2, BOT - TOP + 20); col = 0; y = TOP; } }
+      g.fillStyle = '#181A16'; g.font = F(700, 26); g.fillText((i + 1) + '.', X[col], y + 20); g.font = F(500, 19); g.fillStyle = '#767A6F'; g.fillText(lname(q.exam, q.lesson) + (q.topic ? ' · ' + q.topic : ''), X[col] + 46, y + 19, CW - 46);
+      g.drawImage(im, X[col], y + 40, w, h); if (im.close) im.close(); y += need;
+      const p = $('#pdfProg'); if (p) p.style.width = Math.round((i + 1) / qs.length * 90) + '%'; await sleepMs(0);
+    }
+    await flush(); head('Cevap anahtarı'); qs.forEach((q, i) => { const cx = 70 + Math.floor(i / 20) * 540, cy = 180 + (i % 20) * 74; g.fillStyle = '#181A16'; g.font = F(700, 28); g.fillText((i + 1) + '. ' + (q.answer || '–'), cx, cy); g.font = F(500, 20); g.fillStyle = '#767A6F'; g.fillText(lname(q.exam, q.lesson) + (q.topic ? ' · ' + q.topic : ''), cx + 100, cy, 400); }); await flush();
+    window._pdf = new Blob([jpegsToPdf(pages)], {type:'application/pdf'});
+    sheet({title:'Kitapçık hazır', body:'<p>' + qs.length + ' soru, ' + pages.length + ' sayfa. Cevap anahtarı son sayfada.</p>' + (pool.length > have.length ? '<p class="mu">Fotoğrafı bu telefonda olmayan ' + (pool.length - have.length) + ' soru dahil edilmedi.</p>' : ''), onClose:() => { window._pdf = null; },
+      buttons:[{l:'Kapat', c:'ln'}, {l:ic('share') + ' Kaydet / paylaş', c:'pr', f:() => { shareOrDownload(window._pdf, 'yanlislarim-' + todayKey() + '.pdf', 'YKS Arena yanlış kitapçığım'); return false; }}]});
+  } catch (e) { closeSheet(); toast('Kitapçık oluşturulamadı: ' + (e.message || 'hata'), 'bad'); }
+  ui.pdfBusy = false;
+}
+
+/* =========================================================
    UYGULAMA: menü, yönlendirme, olaylar, ilk açılış
    ========================================================= */
 const TABS = [['home', 'Bugün', 'home'], ['study', 'Çalış', 'timer'], ['archive', 'Arşiv', 'inbox'], ['report', 'Rapor', 'chart'], ['me', 'Ben', 'user']];
-const VIEWS = {home:vHome, study:vStudy, archive:vArchive, report:vReport, me:vMe};
+const VIEWS = {home:vHome, study:vStudy, archive:vArchive, report:vReport, me:vMe, pack:vPack, plan:vPlan, nets:vNets, tag:vTag};
+const TAB_OF = {pack:'home', plan:'home', nets:'report', tag:'report'}; // alt ekranların menüdeki yeri
 // yeniden çizmeden önce yazılmış metinleri sakla
 function captureForm(){ [['tTopic', 'tTopic'], ['lTopic', 'lTopic'], ['qTopic', 'qTopic'], ['qNote', 'qNote'], ['frCode', 'frCode']].forEach(([id, k]) => { const el = document.getElementById(id); if (el && el.closest('#app')) ui[k] = el.value; }); const m = document.getElementById('lMinIn'); if (m && m.value.trim()) ui.lMin = m.value.trim(); }
 let lastView = null;
 function render(){
   captureForm();
   const v = VIEWS[ui.view] ? ui.view : 'home';
-  $('#app').innerHTML = VIEWS[v]();
+  $('#app').innerHTML = (SES && v === 'archive' ? sesRow() : '') + VIEWS[v]();
+  const tb = TAB_OF[v] || v;
   const due = dueQ().length;
-  $('#tabs .in').innerHTML = TABS.map(([k, l, i]) => '<button class="' + (v === k ? 'on' : '') + '" data-go="' + k + '" aria-current="' + (v === k ? 'page' : 'false') + '">' + ic(i, 'l') + l + (k === 'archive' && due ? '<span class="dot">' + due + '</span>' : '') + '</button>').join('');
+  $('#tabs .in').innerHTML = TABS.map(([k, l, i]) => '<button class="' + (tb === k ? 'on' : '') + '" data-go="' + k + '" aria-current="' + (tb === k ? 'page' : 'false') + '">' + ic(i, 'l') + l + (k === 'archive' && due ? '<span class="dot">' + due + '</span>' : '') + '</button>').join('');
   if (lastView !== v + (ui.sub || '')){ window.scrollTo(0, 0); lastView = v + (ui.sub || ''); }
   if (!SES) document.title = 'YKS Arena';
   hydrateImgs($('#app'));
@@ -2005,8 +2420,21 @@ const A = {
   frShare:() => { const t = 'YKS Arena\'da birlikte çalışalım. Uygulamayı aç, Ben › Arkadaşlar bölümünde kodumu gir: ' + Social.code + '\n' + APP_URL; if (navigator.share) navigator.share({text:t}).catch(() => {}); else copyText(t); },
   frAdd:() => Social.add($('#frCode').value),
   usageReload:() => { Usage.data = null; Usage.err = null; Usage.load(); render(); },
-  rShow:() => { ui.rShow = true; render(); },
-  rev:el => { const n = reviewQ(el.dataset.id, el.dataset.ok === '1'); ui.rShow = false; if (n) toast(n.status === 'ogrenildi' ? 'Öğrenildi, arşivde kalır ama artık sorulmaz' : el.dataset.ok === '1' ? 'Sıradaki tekrar ' + REVIEW_IV[n.stage] + ' gün sonra' : 'Yarın yeniden sorulacak'); render(); },
+  rShow:() => { ui.rShow = true; render(); renderTimer(); },
+  goNet:() => { ui.view = 'study'; ui.sTab = 'net'; ui.sub = null; render(); },
+  pkSwap:el => { ui.pkSkip = (ui.pkSkip || []).concat(el.dataset.k); render(); }, pkStart:() => startPack(), pkNext:() => packNext(),
+  pkAdd:() => { hideTimer(); ui.view = 'archive'; ui.sub = null; ui.aTab = 'add'; render(); window.scrollTo(0, 0); },
+  bkEdit:el => bookSheet(el.dataset.id), bkStep:el => { const b = M.books.find(x => x.id === el.dataset.id); if (b){ bookStep(b, 1); vib(30); render(); } },
+  plEdit:el => planSheet(el.dataset.id), plFill:() => planFill(),
+  plOk:el => { const t = M.plan.find(x => x.id === el.dataset.id); if (!t) return; t.ok = !taskDone(t); t.upd = Date.now(); saveM(); render(); },
+  plStart:el => { const t = M.plan.find(x => x.id === el.dataset.id); if (!t) return; closeSheet(); ensureSleep(() => startSession({mode:'timed', tur:t.tur, exam:t.exam, lesson:t.lesson, topic:t.topic, targetMin:taskLeft(t)})); },
+  plOff:el => { const i = int(el.dataset.v), o = planOff(); const n = o.includes(i) ? o.filter(x => x !== i) : o.concat(i); if (n.length > 6){ toast('En az bir çalışma günü kalmalı', 'bad'); return; } S.planOff = n; saveS(); render(); },
+  plClear:async () => { if (!(await ask('Bitmemiş tüm işler plandan silinecek. Çalışma kayıtların kalır.', 'Temizle', true))) return; const now = Date.now(); M.plan.forEach(t => { if (!t.del && !taskDone(t)){ t.del = true; t.upd = now; } }); saveM(); render(); },
+  tagOpen:el => { ui.tagId = el.dataset.id; ui.tagK = 'y'; if (sheetOpen()) closeSheet(); go('tag'); },
+  tagAdj:el => { const r = R.find(x => x.id === ui.tagId), k = r && r.konular && r.konular[int(el.dataset.i)]; if (k) tagChange(k.ders, k.konu, el.dataset.v === '-1' ? -1 : 1); },
+  pdfMake:() => makeBooklet(),
+  rev:el => { const n = reviewQ(el.dataset.id, el.dataset.ok === '1'); ui.rShow = false; if (n) toast(n.status === 'ogrenildi' ? 'Öğrenildi, arşivde kalır ama artık sorulmaz' : el.dataset.ok === '1' ? 'Sıradaki tekrar ' + REVIEW_IV[n.stage] + ' gün sonra' : 'Yarın yeniden sorulacak'); render();
+    const pb = packBlock(); if (n && pb && pb.kind === 'rev' && el.closest('#timer')){ SES.pk.rd++; Store.save('session', SES); if (SES.pk.rd < pb.n && dueQ().length) renderTimer(); else if (SES.pk.i < SES.pk.blocks.length - 1) packNext(); else finishSession(true); } },
   qOpen:el => qDetail(el.dataset.id), qSave:() => qSave(),
   qRot:async el => { const s = el.dataset.slot, p = ui[s]; if (!p) return; p.rot = (p.rot + 90) % 360; try { const b = await compressImage(p.src, 1600, p.rot); URL.revokeObjectURL(p.url); ui[s] = Object.assign(p, {blob:b, url:URL.createObjectURL(b)}); render(); } catch (e) { toast(e.message, 'bad'); } },
   qDrop:el => { const p = ui[el.dataset.slot]; if (p) URL.revokeObjectURL(p.url); ui[el.dataset.slot] = null; render(); },
@@ -2022,7 +2450,7 @@ const A = {
 };
 
 /* ---------- olay dinleyicileri ---------- */
-const SETTING_KEYS = ['themeMode', 'track', 'field', 'streakMin', 'sleepLimitH'];
+const SETTING_KEYS = ['themeMode', 'track', 'field', 'streakMin', 'sleepLimitH', 'planDayH'];
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-go]'); if (g){ if (sheetOpen() && !g.closest('#sheet')) return; if (g.closest('#sheet')) closeSheet(); go(g.dataset.go); return; }
   const s = e.target.closest('[data-set]');
@@ -2055,6 +2483,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset && el.dataset.inp === 'ui'){ ui[el.dataset.k] = el.value; render(); return; }
+  if (el.dataset && el.dataset.inp === 'tag'){ if (el.value) tagChange(el.dataset.l, el.value, 1); return; }
+  if (el.dataset && el.dataset.inp === 'shLesson'){ const d = $('#shTopics'); if (d) d.outerHTML = topicList(el.value, 'shTopics'); return; }
   if (!el.dataset || !el.dataset.file || !el.files || !el.files[0]) return;
   const slot = el.dataset.file, f = el.files[0];
   if (slot === 'import'){
@@ -2066,7 +2496,7 @@ document.addEventListener('change', async e => {
   catch (x) { toast('Fotoğraf okunamadı', 'bad'); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && SH && SH.dismiss) closeSheet(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ if (SES && !SES.pausedAt) keepAwake(true); tick(); Social.live(); if (!SES && !sheetOpen() && ui.view === 'home') render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ healNow(); if (SES && !SES.pausedAt) keepAwake(true); tick(); Social.live(); if (!SES && !sheetOpen() && ui.view === 'home') render(); } });
 
 /* ---------- sınav türü değişimi ---------- */
 function applyTrack(t){
@@ -2102,6 +2532,7 @@ async function onbGoogle(){
   if (ok === false && onb === 'google') onboarding();
 }
 function onCloudReady(){
+  healNow();
   if (Cloud.user){ Social.start(); }
   Usage.ping();
   if (!onb && !Store.get('onbGoogle', 0)) return;
@@ -2118,12 +2549,14 @@ function onbName(prefill = ''){
 }
 
 function init(){
-  applyTheme(); archive();
+  applyTheme(); archive(); healNow();
   render();
   if (SES) showTimer();
   if (EX) showExam();
   const pend = Store.get('pendingEnd', null);
+  const pe = Store.get('packEnd', null);
   if (pend && !SES) endSheet(pend, false);
+  else if (pe && !SES) packEndSheet(pe, false);
   else if (!P.name){ if (Store.get('onbGoogle', 0)){ onb = 'google'; sheet({title:'Google\'a bağlanıyor', dismiss:false, body:'<p>Hesabın kontrol ediliyor…</p><div class="sk"></div>', buttons:[{l:'Vazgeç', c:'ln', f:() => { Store.remove('onbGoogle'); onboarding(); return false; }}]}); } else onboarding(); }
   else if (isIOS()) setTimeout(() => showInstall(false), 3000);
   setInterval(() => { tick(); exTick(); }, 500);
